@@ -306,7 +306,7 @@ async function showDashboard() {
       </div>
     `).join('') : '<div class="text-muted">Tidak ada transaksi pending.</div>';
 
-    // 2. Sekretaris: Approval Update Data Warga
+    // 2. Sekretaris: Approval Update Data Warga (+ Link Cek KTP & KK)
     const uEl = document.getElementById('updateWargaList');
     uEl.innerHTML = uList.length ? uList.map(k => {
       let d = {};
@@ -314,7 +314,11 @@ async function showDashboard() {
       return `
         <div class="border rounded p-2 mb-2">
           <div class="fw-bold text-dark">${k.ID_Tiket} • Blok ${k.ID_Rumah} (${k.RT})</div>
-          <div class="text-muted mb-2">${d.nama || '-'} • ${d.no_hp || '-'} • ${d.status_hunian || '-'}</div>
+          <div class="text-muted mb-1">${d.nama || '-'} • ${d.no_hp || '-'} • ${d.status_hunian || '-'}</div>
+          <div class="d-flex gap-1 mb-2">
+            ${d.link_ktp ? `<a href="${d.link_ktp}" target="_blank" class="btn btn-sm btn-outline-primary py-0">Cek KTP</a>` : ''}
+            ${d.link_kk ? `<a href="${d.link_kk}" target="_blank" class="btn btn-sm btn-outline-primary py-0">Cek KK</a>` : ''}
+          </div>
           <div class="d-flex gap-1">
             <button class="btn btn-sm btn-success" onclick="approveUpdate('${k.ID_Tiket}','APPROVED')">Approve Data</button>
             <button class="btn btn-sm btn-danger" onclick="approveUpdate('${k.ID_Tiket}','REJECTED')">Tolak</button>
@@ -347,6 +351,12 @@ async function showDashboard() {
       </div>
     `).join('') : '<div class="text-muted">Belum ada project aktif.</div>';
 
+    // Isi dropdown Pilih Project otomatis untuk form LKB & SPS
+    document.querySelectorAll('.project-select').forEach(sel => {
+      sel.innerHTML = '<option value="">-- Pilih Project --</option>' +
+        projectList.map(pr => `<option value="${pr.ID_Project}">${pr.ID_Project} — ${pr.Nama_Project}</option>`).join('');
+    });
+
     // Datalist blok untuk HIPAM
     const dlAdmin = document.getElementById('blokOptionsAdmin');
     if (dlAdmin && !dlAdmin.innerHTML) {
@@ -371,6 +381,70 @@ async function handleSubmitBayar(e) {
     nominal: document.getElementById('bNominal').value,
     keterangan: document.getElementById('bKet').value,
     foto_base64
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleSubmitPengeluaran(e) {
+  e.preventDefault();
+  const file = document.getElementById('pkFoto').files[0];
+  const foto_base64 = file ? await fileToCompressedBase64(file, 1000, 0.72) : '';
+  const res = await callApi({
+    action: 'submitPengeluaran',
+    id_cc: document.getElementById('pkCC').value,
+    metode: document.getElementById('pkMetode').value,
+    nominal: document.getElementById('pkNominal').value,
+    id_ref: document.getElementById('pkRef').value.trim() || '-',
+    keterangan: document.getElementById('pkKet').value.trim(),
+    rt: session.rt_akses === 'SEMUA' ? 'RW 28' : session.rt_akses,
+    id_admin: session.id_admin,
+    foto_base64
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleSubmitProject(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'submitProject',
+    nama: document.getElementById('prjNama').value.trim(),
+    rt_scope: document.getElementById('prjScope').value,
+    est_anggaran: document.getElementById('prjBudget').value,
+    tgl_mulai: document.getElementById('prjMulai').value,
+    tgl_selesai: document.getElementById('prjSelesai').value,
+    pic: document.getElementById('prjPic').value.trim()
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleSubmitLKB(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'submitLKB',
+    id_project: document.getElementById('lkbProject').value,
+    nama_barang: document.getElementById('lkbBarang').value.trim(),
+    qty: document.getElementById('lkbQty').value,
+    satuan: document.getElementById('lkbSatuan').value.trim(),
+    harga: document.getElementById('lkbHarga').value
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleSubmitSPS(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'submitSPS',
+    id_project: document.getElementById('spsProject').value,
+    donatur: document.getElementById('spsDonatur').value.trim(),
+    barang: document.getElementById('spsBarang').value.trim(),
+    qty: document.getElementById('spsQty').value,
+    satuan: document.getElementById('spsSatuan').value.trim(),
+    nilai: document.getElementById('spsNilai').value || 0,
+    id_admin: session.id_admin
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) { e.target.reset(); showDashboard(); }
