@@ -140,6 +140,11 @@ async function showDashboard() {
   if (session.role !== 'Warga') {
     document.getElementById('navAdmin').classList.remove('hidden');
   }
+  const cardHipam = document.getElementById('cardInputHipam');
+if (cardHipam) {
+  const bolehHipam = (String(session.divisi || '').toUpperCase() === 'HIPAM' || session.role === 'SuperAdmin');
+  cardHipam.classList.toggle('hidden', !bolehHipam);
+}
 
   const res = await callApi({
     action: 'getDashboard',
