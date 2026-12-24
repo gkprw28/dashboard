@@ -17,6 +17,15 @@ let hipamPhotoBase64 = '';
 let cachedTiketList = [];
 let cachedProjectList = [];
 
+const ADMIN_CARDS = [
+  'cardAdminKeuangan',
+  'cardAdminTarif',
+  'cardAdminSekretaris',
+  'cardInputHipam',
+  'cardAdminLaporan',
+  'cardAdminProject'
+];
+
 // ==========================================
 // HELPER UI & API
 // ==========================================
@@ -201,9 +210,9 @@ function logout() {
 }
 
 // ==========================================
-// DYNAMIC HERO NAVBAR KHUSUS PENGURUS
+// DYNAMIC HERO NAVBAR PENGURUS + BADGE + 1 CARD AKTIF
 // ==========================================
-function buildAdminHeroNavbar() {
+function buildAdminHeroNavbar(counts = {}) {
   const nav = document.getElementById('mainTabs');
   if (!nav || !session || session.role === 'Warga') return;
 
@@ -218,32 +227,36 @@ function buildAdminHeroNavbar() {
   const isPengurusRT = r.startsWith('PENGURUS_RT');
 
   const items = [];
-  if (isSuper || isBendahara || isHipam)    items.push({ icon: 'bi-check2-square', label: 'Approval', target: 'cardAdminKeuangan' });
-  if (isSuper || isBendahara)               items.push({ icon: 'bi-cash-stack', label: 'Tunai', target: 'cardAdminKeuangan' });
-  if (isSuper || isBendahara)               items.push({ icon: 'bi-cash-coin', label: 'Out', target: 'cardAdminKeuangan' });
-  if (isSuper || isSekretaris || isKetuaRT) items.push({ icon: 'bi-person-check', label: 'Data', target: 'cardAdminSekretaris' });
-  if (isSuper || isHipam)                   items.push({ icon: 'bi-droplet-half', label: 'Meter', target: 'cardInputHipam' });
-  if (isSuper || isBendahara)               items.push({ icon: 'bi-tags', label: 'Tarif', target: 'cardAdminTarif' });
+  if (isSuper || isBendahara || isHipam)    items.push({ icon: 'bi-check2-square', label: 'Approval', target: 'cardAdminKeuangan', badge: counts.trx || 0 });
+  if (isSuper || isSekretaris || isKetuaRT) items.push({ icon: 'bi-person-check', label: 'Data', target: 'cardAdminSekretaris', badge: counts.upd || 0 });
+  if (isSuper || isHipam)                   items.push({ icon: 'bi-droplet-half', label: 'Meter', target: 'cardInputHipam', badge: 0 });
+  if (isSuper || isBendahara)               items.push({ icon: 'bi-tags', label: 'Tarif', target: 'cardAdminTarif', badge: 0 });
   if (isSuper || isBendahara || isSekretaris || isKetuaRT || isPengurusRT) {
-    items.push({ icon: 'bi-kanban', label: 'Project', target: 'cardAdminProject' });
-    items.push({ icon: 'bi-ticket-detailed', label: 'Lapor', target: 'cardAdminLaporan' });
+    items.push({ icon: 'bi-ticket-detailed', label: 'Lapor', target: 'cardAdminLaporan', badge: counts.tiket || 0 });
+    items.push({ icon: 'bi-kanban', label: 'Project', target: 'cardAdminProject', badge: counts.project || 0 });
   }
 
   nav.innerHTML = items.map((it, i) => `
     <button class="nav-link ${i === 0 ? 'active' : ''}" onclick="focusAdminCard('${it.target}', this)">
       <i class="bi ${it.icon}"></i><span>${it.label}</span>
+      ${it.badge > 0 ? `<span class="nav-badge">${it.badge}</span>` : ''}
     </button>
   `).join('');
   nav.style.maxWidth = items.length > 5 ? '640px' : '480px';
+
+  // Tampilkan hanya card pertama saat dashboard pertama dibuka
+  if (items.length) focusAdminCard(items[0].target, nav.querySelector('.nav-link'));
 }
 
 function focusAdminCard(cardId, btnEl) {
-  switchTab('tabAdmin', btnEl);
-  const el = document.getElementById(cardId);
-  if (el) {
-    el.classList.remove('hidden');
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  document.querySelectorAll('.tab-pane-custom').forEach(p => p.classList.add('hidden'));
+  document.getElementById('tabAdmin')?.classList.remove('hidden');
+  document.querySelectorAll('#mainTabs .nav-link').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+
+  // Sembunyikan semua card admin, lalu tampilkan hanya yang dipilih
+  ADMIN_CARDS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+  document.getElementById(cardId)?.classList.remove('hidden');
 }
 
 // ==========================================
@@ -322,7 +335,6 @@ async function showDashboard() {
       pilihJenisBayar(document.getElementById('bJenis').value || 'IURAN_RT');
     }
 
-    // Riwayat pembayaran warga (Klik -> Preview In-App + Batalkan)
     myTrxCache = (res.myTrx || []).slice().reverse();
     document.getElementById('cntMyTrx').textContent = myTrxCache.length;
     setBadge('badgeNavBayar', myTrxCache.filter(t => t.Status_Verif === 'PENDING').length, true);
@@ -338,7 +350,6 @@ async function showDashboard() {
         </div>`;
     }).join('') : 'Belum ada riwayat pembayaran.';
 
-    // Riwayat tiket & update data warga (Klik -> Preview In-App + Batalkan)
     const allMyTiket = (res.myTiket || []).slice().reverse();
     const myUpd = allMyTiket.filter(k => k.Jenis === 'UPDATE_DATA');
     const myLap = allMyTiket.filter(k => k.Jenis !== 'UPDATE_DATA');
@@ -369,7 +380,6 @@ async function showDashboard() {
       </div>
     `).join('') : 'Belum ada tiket yang diajukan.';
 
-    // Load profil blok warga
     const pr = await callApi({ action: 'getMyProfile', id_user: session.id_user, id_rumah: session.id_rumah });
     if (pr.ok && pr.profile) {
       document.getElementById('pBlokBadge').textContent = `${pr.profile.id_rumah} • ${pr.profile.rt}`;
@@ -401,15 +411,7 @@ async function showDashboard() {
     return;
   }
 
-  // 4. TAMPILAN KHUSUS ADMIN / PENGURUS (RBAC + DYNAMIC HERO NAVBAR)
-  document.getElementById('cardAdminKeuangan').classList.toggle('hidden', !(isSuper || isBendahara || isKetuaRT || isHipam));
-  document.getElementById('cardAdminTarif').classList.toggle('hidden', !(isSuper || isBendahara));
-  document.getElementById('cardAdminSekretaris').classList.toggle('hidden', !(isSuper || isSekretaris || isKetuaRT));
-  document.getElementById('cardInputHipam').classList.toggle('hidden', !(isSuper || isHipam));
-
-  buildAdminHeroNavbar();
-  switchTab('tabAdmin', document.querySelector('#mainTabs .nav-link'));
-
+  // 4. TAMPILAN KHUSUS ADMIN / PENGURUS (RBAC + DYNAMIC HERO NAVBAR + BADGE + 1 CARD AKTIF)
   pendingTrxCache = res.pendingTrx || [];
   const tiketList = (res.tiketList || []).slice().reverse();
   const projectList = res.projectList || [];
@@ -419,10 +421,18 @@ async function showDashboard() {
   const updList = tiketList.filter(k => k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS');
   const lapList = tiketList.filter(k => k.Jenis !== 'UPDATE_DATA');
 
-  document.getElementById('cntAdminTrx').textContent = pendingTrxCache.length;
-  document.getElementById('cntAdminUpd').textContent = updList.length;
-  document.getElementById('cntAdminTiket').textContent = lapList.filter(k => k.Status === 'BARU').length;
-  document.getElementById('cntAdminProject').textContent = projectList.length;
+  const cntTrx = pendingTrxCache.length;
+  const cntUpd = updList.length;
+  const cntTiket = lapList.filter(k => k.Status === 'BARU').length;
+  const cntPrj = projectList.length;
+
+  document.getElementById('cntAdminTrx').textContent = cntTrx;
+  document.getElementById('cntAdminUpd').textContent = cntUpd;
+  document.getElementById('cntAdminTiket').textContent = cntTiket;
+  document.getElementById('cntAdminProject').textContent = cntPrj;
+
+  // Bangun Hero Navbar lengkap dengan badge & otomatis tampilkan 1 card pertama
+  buildAdminHeroNavbar({ trx: cntTrx, upd: cntUpd, tiket: cntTiket, project: cntPrj });
 
   // Dropdown alokasi donasi (Project / Tiket)
   const alokasiOptions = [
@@ -431,7 +441,7 @@ async function showDashboard() {
     ...lapList.map(k => `<option value="TKT:${k.ID_Tiket}">[Tiket] ${k.ID_Tiket} — ${k.Judul_Keperluan}</option>`)
   ].join('');
 
-  // Render Pending Approval Pembayaran (Klik Preview In-App)
+  // Render Pending Approval Pembayaran
   const pEl = document.getElementById('pendingList');
   pEl.innerHTML = pendingTrxCache.length ? pendingTrxCache.map((t, i) => {
     const isDonasi = String(t.Mode_Ref || '').toUpperCase() === 'DONASI';
@@ -459,7 +469,7 @@ async function showDashboard() {
     `;
   }).join('') : '<div class="text-muted">Tidak ada transaksi pending.</div>';
 
-  // Render Approval Update Data Warga (Klik Preview KTP/KK In-App)
+  // Render Approval Update Data Warga
   document.getElementById('updateWargaList').innerHTML = updList.length ? updList.map(k => {
     let info = '';
     try {
@@ -481,7 +491,7 @@ async function showDashboard() {
     `;
   }).join('') : 'Tidak ada pengajuan perubahan data.';
 
-  // Render Laporan Warga (Klik -> Preview In-App)
+  // Render Laporan Warga
   document.getElementById('tiketAdminList').innerHTML = lapList.length ? lapList.map(k => `
     <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center" style="cursor:pointer;" onclick="openTiketDetail('${k.ID_Tiket}', true)">
       <div>
@@ -492,7 +502,7 @@ async function showDashboard() {
     </div>
   `).join('') : 'Belum ada tiket masuk.';
 
-  // Render Project (Klik -> Preview In-App)
+  // Render Project
   document.getElementById('projectAdminList').innerHTML = projectList.length ? projectList.map(pr => `
     <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center" style="cursor:pointer;" onclick="previewProject('${pr.ID_Project}')">
       <div>
@@ -613,48 +623,66 @@ function previewProject(id_project) {
 }
 
 // ==========================================
-// MASTER TARIF RT & MASTER TARIF HIPAM
+// MASTER TARIF RT & HIPAM (RIWAYAT + EFEKTIF)
 // ==========================================
 async function loadMasterTarifUI() {
   const res = await callApi({ action: 'getMasterTarif' });
   const el = document.getElementById('masterTarifList');
   if (!res.ok || !el) return;
-  el.innerHTML = (res.list || []).map(t => `
-    <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2 gap-2">
-      <div class="small fw-semibold">${t.Nama_Iuran || t.Jenis || t.ID_Tarif || ('Baris ' + t._row)}</div>
-      <div class="d-flex gap-1">
-        <input type="number" id="trf_${t._row}" class="form-control form-control-sm" style="width:110px;" value="${t.Nominal_Rp || 0}" />
-        <button class="btn btn-sm btn-gk" onclick="simpanMasterTarif(${t._row})">Simpan</button>
+  const list = (res.list || []).slice().reverse();
+  el.innerHTML = list.length ? list.map(t => `
+    <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
+      <div>
+        <div class="fw-bold text-dark">${t.Nama_Iuran || t.Jenis || 'Iuran RT'} — ${rupiah(t.Nominal_Rp)}</div>
+        <div class="text-muted">Efektif: ${t.Efektif_Mulai || '-'} s/d ${t.Efektif_Sampai || 'Sekarang'}</div>
       </div>
+      <span class="badge ${t.Efektif_Sampai ? 'bg-secondary' : 'bg-success'}">${t.Efektif_Sampai ? 'Arsip' : 'Aktif'}</span>
     </div>
-  `).join('') || 'Belum ada data Master_Tarif.';
+  `).join('') : 'Belum ada data Master_Tarif.';
 }
 
-async function simpanMasterTarif(row_id) {
-  const nominal_rp = document.getElementById('trf_' + row_id).value;
-  const res = await callApi({ action: 'updateMasterTarif', id_admin: session.id_admin, row_id, nominal_rp });
+async function simpanMasterTarifBaru(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'updateMasterTarif',
+    id_admin: session.id_admin,
+    nama_iuran: document.getElementById('trfNama').value.trim(),
+    nominal_rp: document.getElementById('trfNominal').value,
+    efektif_mulai: document.getElementById('trfMulai').value,
+    efektif_sampai: document.getElementById('trfSampai').value
+  });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); loadMasterTarifUI(); }
 }
 
 async function loadMasterTarifHipamUI() {
   const res = await callApi({ action: 'getMasterTarifHipam' });
   const el = document.getElementById('masterTarifHipamList');
   if (!res.ok || !el) return;
-  el.innerHTML = (res.list || []).map(t => `
-    <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2 gap-2">
-      <div class="small fw-semibold">${t.Nama_Tarif || t.Komponen || t.ID_Tarif || ('Baris ' + t._row)}</div>
-      <div class="d-flex gap-1">
-        <input type="number" id="trfh_${t._row}" class="form-control form-control-sm" style="width:110px;" value="${t.Nominal_Rp || 0}" />
-        <button class="btn btn-sm btn-info text-white" onclick="simpanMasterTarifHipam(${t._row})">Simpan</button>
+  const list = (res.list || []).slice().reverse();
+  el.innerHTML = list.length ? list.map(t => `
+    <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
+      <div>
+        <div class="fw-bold text-dark">${t.Nama_Tarif || t.Komponen || 'HIPAM'} — ${rupiah(t.Nominal_Rp)}</div>
+        <div class="text-muted">Efektif: ${t.Efektif_Mulai || '-'} s/d ${t.Efektif_Sampai || 'Sekarang'}</div>
       </div>
+      <span class="badge ${t.Efektif_Sampai ? 'bg-secondary' : 'bg-info text-dark'}">${t.Efektif_Sampai ? 'Arsip' : 'Aktif'}</span>
     </div>
-  `).join('') || 'Belum ada data Master_Tarif_HIPAM.';
+  `).join('') : 'Belum ada data Master_Tarif_HIPAM.';
 }
 
-async function simpanMasterTarifHipam(row_id) {
-  const nominal_rp = document.getElementById('trfh_' + row_id).value;
-  const res = await callApi({ action: 'updateMasterTarifHipam', id_admin: session.id_admin, row_id, nominal_rp });
+async function simpanMasterTarifHipamBaru(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'updateMasterTarifHipam',
+    id_admin: session.id_admin,
+    nama_tarif: document.getElementById('trfhNama').value.trim(),
+    nominal_rp: document.getElementById('trfhNominal').value,
+    efektif_mulai: document.getElementById('trfhMulai').value,
+    efektif_sampai: document.getElementById('trfhSampai').value
+  });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); loadMasterTarifHipamUI(); }
 }
 
 // ==========================================
