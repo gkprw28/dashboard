@@ -13,7 +13,12 @@
       --gk-gold: #c9a24b;
       --gk-cream: #f6f7f4;
     }
-    body { background: var(--gk-cream); font-family: system-ui, -apple-system, sans-serif; color: #1f2933; }
+    body {
+      background: var(--gk-cream);
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #1f2933;
+      padding-bottom: 96px;
+    }
     .hero-banner {
       background: linear-gradient(135deg, var(--gk-green) 0%, var(--gk-green-mid) 70%, #246848 100%);
       color: #fff;
@@ -43,57 +48,63 @@
       position: fixed; inset: 0; background: rgba(246,247,244,0.82);
       display: flex; align-items: center; justify-content: center; z-index: 9999;
     }
-    body { padding-bottom: 84px; }
-body { padding-bottom: 96px; }
-.bottom-nav {
-  position: fixed;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 24px);
-  max-width: 440px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(20, 61, 43, 0.1);
-  border-radius: 22px;
-  box-shadow: 0 10px 30px rgba(20, 61, 43, 0.16);
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  padding: 6px 8px;
-  z-index: 1030;
-}
-.bottom-nav .nav-link {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: none;
-  border: none;
-  color: #6c757d;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 8px 6px;
-  border-radius: 16px;
-  transition: all 0.2s ease;
-}
-.bottom-nav .nav-link i { font-size: 1.2rem; line-height: 1; }
-.bottom-nav .nav-link.active {
-  background: rgba(20, 61, 43, 0.1);
-  color: var(--gk-green);
-}
-.bottom-nav .nav-hero {
-  background: linear-gradient(135deg, var(--gk-green), var(--gk-green-mid));
-  color: #f5df9f !important;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(20, 61, 43, 0.25);
-}
-.bottom-nav .nav-hero.active {
-  background: var(--gk-gold);
-  color: var(--gk-green) !important;
-}
+    .bottom-nav {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 440px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(20, 61, 43, 0.1);
+      border-radius: 22px;
+      box-shadow: 0 10px 30px rgba(20, 61, 43, 0.16);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 6px 8px;
+      z-index: 1030;
+    }
+    .bottom-nav .nav-link {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: none;
+      border: none;
+      color: #6c757d;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 16px;
+      transition: all 0.2s ease;
+    }
+    .bottom-nav .nav-link i { font-size: 1.2rem; line-height: 1; }
+    .bottom-nav .nav-link.active {
+      background: rgba(20, 61, 43, 0.1);
+      color: var(--gk-green);
+    }
+    .bottom-nav .nav-hero {
+      background: linear-gradient(135deg, var(--gk-green), var(--gk-green-mid));
+      color: #f5df9f !important;
+      border-radius: 16px;
+      box-shadow: 0 4px 12px rgba(20, 61, 43, 0.25);
+    }
+    .bottom-nav .nav-hero.active {
+      background: var(--gk-gold);
+      color: var(--gk-green) !important;
+    }
+    .nav-badge {
+      position: absolute; top: 2px; right: 10px;
+      font-size: 0.62rem; font-weight: 700;
+      padding: 2px 5px; border-radius: 999px;
+      background: #dc3545; color: #fff;
+      line-height: 1; min-width: 16px; text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -210,24 +221,28 @@ body { padding-bottom: 96px; }
         </div>
       </div>
 
-      <!-- Navigasi Tab -->
+      <!-- Navigasi Bawah (Hero Navbar) -->
       <nav id="mainTabs" class="bottom-nav">
-  <button class="nav-link active" onclick="switchTab('tabTransparansi', this)">
-    <i class="bi bi-pie-chart-fill"></i><span>Kas</span>
-  </button>
-  <button id="navProfil" class="nav-link" onclick="switchTab('tabProfil', this)">
-    <i class="bi bi-person-vcard-fill"></i><span>Data</span>
-  </button>
-  <button id="navBayar" class="nav-link nav-hero" onclick="switchTab('tabBayar', this)">
-  <i class="bi bi-wallet2"></i><span>Bayar</span>
-</button>
-  <button id="navLapor" class="nav-link" onclick="switchTab('tabLapor', this)">
-    <i class="bi bi-megaphone-fill"></i><span>Lapor</span>
-  </button>
-  <button id="navAdmin" class="nav-link hidden" onclick="switchTab('tabAdmin', this)">
-    <i class="bi bi-shield-check"></i><span>Admin</span>
-  </button>
-</nav>
+        <button class="nav-link active" onclick="switchTab('tabTransparansi', this)">
+          <i class="bi bi-pie-chart-fill"></i><span>Kas</span>
+        </button>
+        <button id="navProfil" class="nav-link" onclick="switchTab('tabProfil', this)">
+          <i class="bi bi-person-vcard-fill"></i><span>Data</span>
+          <span id="badgeNavData" class="nav-badge hidden">0</span>
+        </button>
+        <button id="navBayar" class="nav-link nav-hero" onclick="switchTab('tabBayar', this)">
+          <i class="bi bi-wallet2"></i><span>Bayar</span>
+          <span id="badgeNavBayar" class="nav-badge hidden">0</span>
+        </button>
+        <button id="navLapor" class="nav-link" onclick="switchTab('tabLapor', this)">
+          <i class="bi bi-megaphone-fill"></i><span>Lapor</span>
+          <span id="badgeNavLapor" class="nav-badge hidden">0</span>
+        </button>
+        <button id="navAdmin" class="nav-link hidden" onclick="switchTab('tabAdmin', this)">
+          <i class="bi bi-shield-check"></i><span>Admin</span>
+          <span id="badgeNavAdmin" class="nav-badge hidden">0</span>
+        </button>
+      </nav>
 
       <!-- TAB 1: TRANSPARANSI KAS & CC -->
       <div id="tabTransparansi" class="tab-pane-custom">
@@ -277,10 +292,14 @@ body { padding-bottom: 96px; }
             </div>
             <button type="submit" class="btn btn-gk w-100 fw-semibold">Kirim Bukti Pembayaran</button>
           </form>
-          <div class="card p-3">
-  <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-receipt me-2"></i>Status Pembayaran Saya</h6>
-  <div id="myTrxList" class="small text-muted">Belum ada riwayat pembayaran.</div>
-</div>
+        </div>
+
+        <div class="card p-3">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-receipt me-2"></i>Status Pembayaran Saya
+            <span id="cntMyTrx" class="badge bg-secondary ms-1">0</span>
+          </h6>
+          <div id="myTrxList" class="small text-muted">Belum ada riwayat pembayaran.</div>
         </div>
       </div>
 
@@ -330,63 +349,76 @@ body { padding-bottom: 96px; }
               <i class="bi bi-send-check me-1"></i> Kirim Perubahan untuk Approval Sekretaris
             </button>
           </form>
-          <div class="card p-3">
-  <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-person-lines-fill me-2"></i>Status Pengajuan Perubahan Data</h6>
-  <div id="myUpdateList" class="small text-muted">Belum ada pengajuan perubahan data.</div>
-</div>
+        </div>
+
+        <div class="card p-3">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-person-lines-fill me-2"></i>Status Pengajuan Perubahan Data
+            <span id="cntMyUpd" class="badge bg-secondary ms-1">0</span>
+          </h6>
+          <div id="myUpdateList" class="small text-muted">Belum ada pengajuan perubahan data.</div>
         </div>
       </div>
 
       <!-- TAB 4: LAPOR & SURAT -->
-<div id="tabLapor" class="tab-pane-custom hidden">
-  <div class="card p-3 mb-3">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-megaphone-fill me-2"></i>Buat Laporan / Ajukan Surat</h6>
-      <span class="badge bg-light text-dark border" id="tBlokBadge">-</span>
-    </div>
-    <form onsubmit="handleSubmitTiket(event)">
-      <div class="mb-2">
-        <label class="form-label small fw-semibold">Jenis</label>
-        <select id="tJenis" class="form-select">
-          <option value="KELUHAN">Laporan / Keluhan Fasum</option>
-          <option value="SURAT">Pengajuan Surat Pengantar RT</option>
-        </select>
-      </div>
-      <div class="mb-2">
-        <label class="form-label small fw-semibold">Judul / Keperluan</label>
-        <input type="text" id="tJudul" class="form-control" required />
-      </div>
-      <div class="mb-2">
-        <label class="form-label small fw-semibold">Deskripsi Lengkap</label>
-        <textarea id="tDesk" rows="3" class="form-control" required></textarea>
-      </div>
-      <div class="mb-3">
-        <label class="form-label small fw-semibold">Foto Lampiran (Opsional, otomatis dikompresi)</label>
-        <input type="file" id="tFoto" accept="image/*" class="form-control form-control-sm" />
-      </div>
-      <button type="submit" class="btn btn-gk w-100 fw-semibold">Kirim Tiket</button>
-    </form>
-  </div>
+      <div id="tabLapor" class="tab-pane-custom hidden">
+        <div class="card p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-megaphone-fill me-2"></i>Buat Laporan / Ajukan Surat</h6>
+            <span class="badge bg-light text-dark border" id="tBlokBadge">-</span>
+          </div>
+          <form onsubmit="handleSubmitTiket(event)">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Jenis</label>
+              <select id="tJenis" class="form-select">
+                <option value="KELUHAN">Laporan / Keluhan Fasum</option>
+                <option value="SURAT">Pengajuan Surat Pengantar RT</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Judul / Keperluan</label>
+              <input type="text" id="tJudul" class="form-control" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Deskripsi Lengkap</label>
+              <textarea id="tDesk" rows="3" class="form-control" required></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Foto Lampiran (Opsional, otomatis dikompresi)</label>
+              <input type="file" id="tFoto" accept="image/*" class="form-control form-control-sm" />
+            </div>
+            <button type="submit" class="btn btn-gk w-100 fw-semibold">Kirim Tiket</button>
+          </form>
+        </div>
 
-  <!-- Riwayat Tiket Warga -->
-  <div class="card p-3">
-    <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-clock-history me-2"></i>Status Tiket & Pengajuan Saya</h6>
-    <div id="myTiketList" class="small text-muted">Belum ada tiket yang diajukan.</div>
-  </div>
-</div>
+        <!-- Riwayat Tiket Warga -->
+        <div class="card p-3">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-clock-history me-2"></i>Status Tiket & Pengajuan Saya
+            <span id="cntMyTiket" class="badge bg-secondary ms-1">0</span>
+          </h6>
+          <div id="myTiketList" class="small text-muted">Belum ada tiket yang diajukan.</div>
+        </div>
+      </div>
 
       <!-- TAB 5: PANEL ADMIN (RBAC KETAT PER DIVISI) -->
       <div id="tabAdmin" class="tab-pane-custom hidden">
 
         <!-- KHUSUS BENDAHARA / SUPERADMIN -->
         <div id="cardAdminKeuangan" class="card p-3 mb-3 hidden">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-check2-square me-2"></i>Approval Keuangan (Khusus Bendahara)</h6>
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-check2-square me-2"></i>Approval Keuangan (Khusus Bendahara)
+            <span id="cntAdminTrx" class="badge bg-danger ms-1">0</span>
+          </h6>
           <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
         </div>
 
         <!-- KHUSUS SEKRETARIS / SUPERADMIN -->
         <div id="cardAdminSekretaris" class="card p-3 mb-3 hidden">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-person-check me-2"></i>Approval Perubahan Data Warga (Khusus Sekretaris)</h6>
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-person-check me-2"></i>Approval Perubahan Data Warga (Khusus Sekretaris)
+            <span id="cntAdminUpd" class="badge bg-danger ms-1">0</span>
+          </h6>
           <div id="updateWargaList" class="small text-muted">Tidak ada pengajuan perubahan data.</div>
         </div>
 
@@ -451,42 +483,49 @@ body { padding-bottom: 96px; }
 
         <!-- UNTUK SEMUA ADMIN: PROJECT & LAPORAN -->
         <div id="cardAdminLaporan" class="card p-3 mb-3">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Semua Admin)</h6>
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Semua Admin)
+            <span id="cntAdminTiket" class="badge bg-info text-dark ms-1">0</span>
+          </h6>
           <div id="tiketAdminList" class="small text-muted">Belum ada tiket masuk.</div>
         </div>
         <div id="cardAdminProject" class="card p-3">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-kanban me-2"></i>Daftar Project (Semua Admin)</h6>
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-kanban me-2"></i>Daftar Project (Semua Admin)
+            <span id="cntAdminProject" class="badge bg-success ms-1">0</span>
+          </h6>
           <div id="projectAdminList" class="small text-muted">Belum ada project aktif.</div>
         </div>
 
       </div>
     </div>
   </main>
-<!-- MODAL PREVIEW TIKET (LAPTOP / DESKTOP) -->
-<div class="modal fade" id="tiketModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content rounded-4 border-0">
-      <div class="modal-header border-0" style="background:var(--gk-green);color:#fff;">
-        <h6 class="modal-title fw-bold" id="modalTiketTitle">Detail Tiket</h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+
+  <!-- MODAL PREVIEW TIKET (LAPTOP / DESKTOP) -->
+  <div class="modal fade" id="tiketModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-0" style="background:var(--gk-green);color:#fff;">
+          <h6 class="modal-title fw-bold" id="modalTiketTitle">Detail Tiket</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="modalTiketBody"></div>
       </div>
-      <div class="modal-body" id="modalTiketBody"></div>
     </div>
   </div>
-</div>
 
-<!-- PAGE PREVIEW TIKET (HP FULL-SCREEN) -->
-<div id="mobileTiketPage" class="hidden" style="position:fixed;inset:0;background:var(--gk-cream);z-index:2000;overflow-y:auto;">
-  <div class="hero-banner px-3 py-3 d-flex align-items-center gap-2 sticky-top">
-    <button class="btn btn-sm btn-outline-light" onclick="closeMobileTiket()">
-      <i class="bi bi-arrow-left"></i> Kembali
-    </button>
-    <div class="fw-bold small" id="mobileTiketTitle">Detail Tiket</div>
+  <!-- PAGE PREVIEW TIKET (HP FULL-SCREEN) -->
+  <div id="mobileTiketPage" class="hidden" style="position:fixed;inset:0;background:var(--gk-cream);z-index:2000;overflow-y:auto;">
+    <div class="hero-banner px-3 py-3 d-flex align-items-center gap-2 sticky-top">
+      <button class="btn btn-sm btn-outline-light" onclick="closeMobileTiket()">
+        <i class="bi bi-arrow-left"></i> Kembali
+      </button>
+      <div class="fw-bold small" id="mobileTiketTitle">Detail Tiket</div>
+    </div>
+    <div class="p-3" id="mobileTiketBody"></div>
   </div>
-  <div class="p-3" id="mobileTiketBody"></div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
