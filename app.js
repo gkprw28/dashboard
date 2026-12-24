@@ -1,5 +1,5 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
-const ADMIN_TOKEN = 'GKT1-RW28-ADMIN';
+const ADMIN_TOKEN = 'Port-Admin';
 
 let session = JSON.parse(localStorage.getItem('gkt1_session') || 'null');
 
