@@ -181,7 +181,7 @@
       <form onsubmit="handleLoginAdmin(event)">
         <div class="mb-3">
           <label class="form-label small fw-semibold">Username</label>
-          <input type="text" id="aUser" class="form-control" placeholder="contoh: bendahara_rw" required />
+          <input type="text" id="aUser" class="form-control" placeholder="contoh: Irma / rt20 / HIPAM" required />
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">PIN</label>
@@ -205,25 +205,9 @@
         </div>
       </div>
 
-      <!-- Posisi Kas Fisik -->
-      <div class="row g-2 mb-3">
-        <div class="col-6">
-          <div class="card p-3">
-            <div class="small text-muted"><i class="bi bi-cash-stack me-1 text-success"></i>Kas Tunai (CASH)</div>
-            <div class="fs-6 fw-bold text-success mt-1" id="kasCash">Rp 0</div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="card p-3">
-            <div class="small text-muted"><i class="bi bi-bank me-1" style="color:var(--gk-green);"></i>Saldo Bank (TRANSFER)</div>
-            <div class="fs-6 fw-bold mt-1" style="color:var(--gk-green);" id="kasBank">Rp 0</div>
-          </div>
-        </div>
-      </div>
-
       <!-- Navigasi Bawah (Hero Navbar) -->
       <nav id="mainTabs" class="bottom-nav">
-        <button class="nav-link active" onclick="switchTab('tabTransparansi', this)">
+        <button id="navKas" class="nav-link active" onclick="switchTab('tabTransparansi', this)">
           <i class="bi bi-pie-chart-fill"></i><span>Kas</span>
         </button>
         <button id="navProfil" class="nav-link" onclick="switchTab('tabProfil', this)">
@@ -244,45 +228,95 @@
         </button>
       </nav>
 
-      <!-- TAB 1: TRANSPARANSI KAS & CC -->
+      <!-- TAB 1: TRANSPARANSI KAS & CC (HANYA DI SINI KAS TAMPIL) -->
       <div id="tabTransparansi" class="tab-pane-custom">
-        <div class="card p-3 mb-3">
-          <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-pie-chart-fill me-2"></i>Saldo Cost Center (CC-01 s/d CC-05)</h6>
-          <div id="ccList" class="row g-2"></div>
+        <!-- Highlight Tagihan Warga Bulan Ini -->
+        <div id="cardTagihanWarga" class="card p-3 mb-3 border-start border-4 border-warning hidden" style="background:#fffdf5;">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+              <div class="small fw-semibold text-warning-emphasis"><i class="bi bi-bell-fill me-1"></i>Total Tagihan Anda Bulan Ini</div>
+              <div class="fs-4 fw-bold text-dark mt-1" id="kasTagihanTotal">Rp 0</div>
+              <div class="small text-muted" id="kasTagihanDetail">-</div>
+            </div>
+            <button class="btn btn-warning btn-sm fw-semibold" onclick="switchTab('tabBayar', document.getElementById('navBayar'))">
+              Bayar Sekarang <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
         </div>
+
+        <!-- Highlight Saldo Ngejreng (TOTAL, CASH, BANK) -->
+        <div class="row g-2 mb-3">
+          <div class="col-12">
+            <div class="card p-3 text-white" style="background:linear-gradient(135deg, var(--gk-green), var(--gk-green-mid)); border-bottom:3px solid var(--gk-gold);">
+              <div class="small opacity-75"><i class="bi bi-wallet-fill me-1"></i>TOTAL SALDO KAS RW 28</div>
+              <div class="fs-2 fw-bold mt-1" id="kasTotal" style="color:#f5df9f;">Rp 0</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="card p-3 border-start border-4 border-success">
+              <div class="small text-muted"><i class="bi bi-cash-stack me-1 text-success"></i>Kas Tunai (CASH)</div>
+              <div class="fs-5 fw-bold text-success mt-1" id="kasCash">Rp 0</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="card p-3 border-start border-4 border-primary">
+              <div class="small text-muted"><i class="bi bi-bank me-1 text-primary"></i>Saldo Bank (TRANSFER)</div>
+              <div class="fs-5 fw-bold text-primary mt-1" id="kasBank">Rp 0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Saldo CC + Tombol List Transaksi & Download Excel -->
         <div class="card p-3 mb-3">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-droplet me-2 text-info"></i>Riwayat Meter Air (HIPAM)</h6>
-          <div id="meterHistoryList" class="small text-muted">Belum ada data pencatatan meter.</div>
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-pie-chart-fill me-2"></i>Saldo Cost Center (CC-01 s/d CC-05)</h6>
+            <button class="btn btn-sm btn-outline-success fw-semibold" onclick="bukaModalTransaksi()">
+              <i class="bi bi-list-ul me-1"></i> List Transaksi / Excel
+            </button>
+          </div>
+          <div id="ccList" class="row g-2"></div>
         </div>
       </div>
 
-      <!-- TAB 2: BAYAR IURAN (CARA 1: SELF SERVICE + KUNCI BULAN + KURANG/LEBIH BAYAR) -->
+      <!-- TAB 2: BAYAR IURAN (3 MENU PILIHAN: IURAN RT / HIPAM / DONASI) -->
       <div id="tabBayar" class="tab-pane-custom hidden">
         <div class="card p-3 mb-3">
-          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-wallet2 me-2"></i>Konfirmasi Pembayaran</h6>
+          <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-wallet2 me-2"></i>Pilih Jenis Pembayaran</h6>
 
-          <!-- Highlight Total Tagihan -->
-          <div class="alert alert-success py-2 px-3 mb-3 d-flex justify-content-between align-items-center">
-            <span class="small fw-semibold"><i class="bi bi-receipt-cutoff me-1"></i>Total Tagihan Dipilih:</span>
-            <strong class="fs-6" id="bHighlightTagihan">Rp 55.000</strong>
+          <div class="row g-2 mb-3">
+            <div class="col-4">
+              <button type="button" id="btnJenisRT" class="btn btn-gk w-100 py-2 small fw-semibold" onclick="pilihJenisBayar('IURAN_RT')">
+                <i class="bi bi-house-check d-block fs-5"></i>Iuran RT
+              </button>
+            </div>
+            <div class="col-4">
+              <button type="button" id="btnJenisHIPAM" class="btn btn-outline-success w-100 py-2 small fw-semibold" onclick="pilihJenisBayar('HIPAM')">
+                <i class="bi bi-droplet d-block fs-5"></i>HIPAM
+              </button>
+            </div>
+            <div class="col-4">
+              <button type="button" id="btnJenisDONASI" class="btn btn-outline-success w-100 py-2 small fw-semibold" onclick="pilihJenisBayar('DONASI')">
+                <i class="bi bi-gift d-block fs-5"></i>Donasi
+              </button>
+            </div>
+          </div>
+
+          <!-- Highlight Sisa Tagihan / Info Alokasi Bulan Depan -->
+          <div id="bHighlightBox" class="alert alert-success py-2 px-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="small fw-semibold" id="bHighlightLabel">Sisa Tagihan Iuran Bulanan:</span>
+              <strong class="fs-6" id="bHighlightTagihan">Rp 55.000</strong>
+            </div>
+            <div class="small mt-1" id="bHighlightSub">Bulan tagihan akan dikunci sesuai pilihan di bawah.</div>
           </div>
 
           <form onsubmit="handleSubmitBayar(event)">
+            <input type="hidden" id="bJenis" value="IURAN_RT" />
             <div class="row g-2 mb-2">
-              <div class="col-6">
-                <label class="form-label small fw-semibold">Jenis</label>
-                <select id="bJenis" class="form-select" onchange="updateTagihanBayar()">
-                  <option value="IURAN_RT">Iuran RT (Rp 55.000)</option>
-                  <option value="HIPAM">Tagihan Air HIPAM</option>
-                  <option value="DONASI">Donasi / Sumbangan</option>
-                </select>
-              </div>
               <div class="col-6">
                 <label class="form-label small fw-semibold">Bulan Tagihan (Terkunci)</label>
                 <input type="month" id="bPeriode" class="form-control" required />
               </div>
-            </div>
-            <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label small fw-semibold">Metode</label>
                 <select id="bMetode" class="form-select">
@@ -290,23 +324,21 @@
                   <option value="CASH">Tunai (Cash)</option>
                 </select>
               </div>
-              <div class="col-6">
-                <label class="form-label small fw-semibold">Nominal Bayar (Rp)</label>
-                <input type="number" id="bNominal" class="form-control" value="55000" oninput="cekSelisihBayar()" required />
-              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Nominal Bayar (Rp)</label>
+              <input type="number" id="bNominal" class="form-control" value="55000" oninput="cekSelisihBayar()" required />
             </div>
 
-            <!-- Alert Otomatis Jika Kurang / Lebih Bayar -->
             <div id="bSelisihInfo" class="alert alert-warning py-1 px-2 small mb-2 hidden"></div>
 
             <div class="mb-2">
               <label class="form-label small fw-semibold">Keterangan <span id="bKetWajib" class="text-danger hidden">(Wajib karena kurang/lebih bayar)</span></label>
-              <input type="text" id="bKet" class="form-control" placeholder="Misal: Iuran Desember 2026 / Kurang Rp 5.000" />
+              <input type="text" id="bKet" class="form-control" placeholder="Misal: Iuran Desember 2026 / Tujuan donasi" />
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">Foto Bukti Transfer / Kwitansi</label>
               <input type="file" id="bFoto" accept="image/*" class="form-control" required />
-              <div class="form-text">Jika nunggak, pilih bulan tagihan yang dibayar agar nama file bukti transfer sesuai.</div>
             </div>
             <button type="submit" class="btn btn-gk w-100 fw-semibold">Kirim Bukti Pembayaran</button>
           </form>
@@ -321,8 +353,17 @@
         </div>
       </div>
 
-      <!-- TAB 3: EDIT DATA BLOK (WAJIB KTP/KK + KONTRAK EXPIRED + PENANGGUNG RT/HIPAM) -->
+      <!-- TAB 3: EDIT DATA BLOK -->
       <div id="tabProfil" class="tab-pane-custom hidden">
+        <!-- Ringkasan Status Penghuni Saat Ini -->
+        <div class="card p-3 mb-3 border-start border-4 border-success bg-white">
+          <div class="small text-muted">Status Penghuni Saat Ini</div>
+          <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap gap-2">
+            <div class="fw-bold fs-6 text-dark" id="pInfoStatus">-</div>
+            <span class="badge bg-light text-dark border" id="pInfoKeluar">Est. Selesai: -</span>
+          </div>
+        </div>
+
         <!-- Banner Jika Kontrak Expired -->
         <div id="bannerKontrakExpired" class="alert alert-danger py-2 px-3 small mb-3 hidden">
           <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -334,9 +375,8 @@
             <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-pencil-square me-2"></i>Update Data Penghuni Blok</h6>
             <span class="badge bg-light text-dark border" id="pBlokBadge">-</span>
           </div>
-          <p class="small text-muted mb-3">Perubahan hanya berlaku untuk blok Anda dan akan masuk ke <strong>approval Sekretaris</strong>.</p>
+          <p class="small text-muted mb-3">Perubahan hanya berlaku untuk blok Anda dan akan masuk ke <strong>approval Sekretaris / Ketua RT</strong>.</p>
           <form onsubmit="handleSubmitUpdateWarga(event)">
-            <!-- Pilihan Sama / Baru (Tampil jelas saat kontrak expired) -->
             <div id="boxModePenghuni" class="mb-3 p-2 border rounded-3 bg-light hidden">
               <label class="form-label small fw-bold mb-1">Status Penghuni Saat Ini:</label>
               <select id="pModePenghuni" class="form-select form-select-sm" onchange="toggleModePenghuni()">
@@ -401,7 +441,7 @@
               </div>
             </div>
             <button type="submit" class="btn btn-gk w-100 fw-semibold">
-              <i class="bi bi-send-check me-1"></i> Kirim Perubahan untuk Approval Sekretaris
+              <i class="bi bi-send-check me-1"></i> Kirim Perubahan untuk Approval
             </button>
           </form>
         </div>
@@ -446,7 +486,6 @@
           </form>
         </div>
 
-        <!-- Riwayat Tiket Warga -->
         <div class="card p-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-clock-history me-2"></i>Status Tiket & Pengajuan Saya
@@ -456,19 +495,18 @@
         </div>
       </div>
 
-      <!-- TAB 5: PANEL ADMIN (RBAC KETAT PER DIVISI) -->
+      <!-- TAB 5: PANEL ADMIN (RBAC KETAT SESUAI PENGATURAN_ADMIN) -->
       <div id="tabAdmin" class="tab-pane-custom hidden">
 
-        <!-- KHUSUS BENDAHARA / SUPERADMIN -->
+        <!-- APPROVAL PEMBAYARAN (BENDAHARA, KETUA RT, HIPAM, SUPERADMIN) -->
         <div id="cardAdminKeuangan" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
-            <i class="bi bi-check2-square me-2"></i>Approval Keuangan (Khusus Bendahara)
+            <i class="bi bi-check2-square me-2"></i>Approval Pembayaran
             <span id="cntAdminTrx" class="badge bg-danger ms-1">0</span>
           </h6>
           <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
 
           <hr class="my-3">
-          <!-- CARA 2: PEMBAYARAN TUNAI 1-KLIK OLEH BENDAHARA (WAJIB FOTO) -->
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-cash-stack me-2 text-success"></i>Terima Pembayaran Tunai (1-Klik Verifikasi)</h6>
           <form onsubmit="handleSubmitBayarTunai(event)" class="mb-3">
             <div class="row g-2 mb-2">
@@ -550,18 +588,18 @@
           </form>
         </div>
 
-        <!-- KHUSUS SEKRETARIS / SUPERADMIN -->
+        <!-- KHUSUS SEKRETARIS / KETUA RT / SUPERADMIN -->
         <div id="cardAdminSekretaris" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
-            <i class="bi bi-person-check me-2"></i>Approval Perubahan Data Warga (Khusus Sekretaris)
+            <i class="bi bi-person-check me-2"></i>Approval Perubahan Data Warga
             <span id="cntAdminUpd" class="badge bg-danger ms-1">0</span>
           </h6>
           <div id="updateWargaList" class="small text-muted">Tidak ada pengajuan perubahan data.</div>
         </div>
 
-        <!-- KHUSUS HIPAM / SUPERADMIN (KAMERA LANGSUNG + STATUS_HIPAM) -->
+        <!-- KHUSUS HIPAM / SUPERADMIN -->
         <div id="cardInputHipam" class="card p-3 mb-3 hidden">
-          <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-droplet-half me-2 text-info"></i>Input Meteran Air HIPAM (Khusus ID HIPAM)</h6>
+          <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-droplet-half me-2 text-info"></i>Input Meteran Air HIPAM</h6>
           <form onsubmit="handleInputMeteran(event)">
             <div class="row g-2 mb-2">
               <div class="col-6">
@@ -642,14 +680,14 @@
         <!-- UNTUK SEMUA ADMIN: PROJECT & LAPORAN -->
         <div id="cardAdminLaporan" class="card p-3 mb-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
-            <i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Semua Admin)
+            <i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Sesuai RT)
             <span id="cntAdminTiket" class="badge bg-info text-dark ms-1">0</span>
           </h6>
           <div id="tiketAdminList" class="small text-muted">Belum ada tiket masuk.</div>
         </div>
         <div id="cardAdminProject" class="card p-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
-            <i class="bi bi-kanban me-2"></i>Daftar Project (Semua Admin)
+            <i class="bi bi-kanban me-2"></i>Daftar Project
             <span id="cntAdminProject" class="badge bg-success ms-1">0</span>
           </h6>
           <div id="projectAdminList" class="small text-muted mb-3">Belum ada project aktif.</div>
@@ -661,7 +699,6 @@
           </ul>
 
           <div class="tab-content">
-            <!-- Form Tambah Project -->
             <div class="tab-pane fade show active" id="panePrj">
               <form onsubmit="handleSubmitProject(event)">
                 <div class="mb-2">
@@ -691,7 +728,6 @@
               </form>
             </div>
 
-            <!-- Form Tambah LKB -->
             <div class="tab-pane fade" id="paneLkb">
               <form onsubmit="handleSubmitLKB(event)">
                 <div class="mb-2">
@@ -711,7 +747,6 @@
               </form>
             </div>
 
-            <!-- Form Tambah SPS -->
             <div class="tab-pane fade" id="paneSps">
               <form onsubmit="handleSubmitSPS(event)">
                 <div class="mb-2">
@@ -739,6 +774,38 @@
       </div>
     </div>
   </main>
+
+  <!-- MODAL LIST TRANSAKSI + FILTER + DOWNLOAD EXCEL -->
+  <div class="modal fade" id="trxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-0" style="background:var(--gk-green);color:#fff;">
+          <h6 class="modal-title fw-bold"><i class="bi bi-list-ul me-2"></i>Riwayat Transaksi Kas RW 28</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-4">
+              <select id="fTrxTipe" class="form-select form-select-sm" onchange="renderTrxModalList()">
+                <option value="ALL">Semua</option>
+                <option value="MASUK">Masuk</option>
+                <option value="KELUAR">Keluar</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <input type="month" id="fTrxBulan" class="form-control form-control-sm" onchange="renderTrxModalList()" />
+            </div>
+            <div class="col-4">
+              <button class="btn btn-success btn-sm w-100 fw-semibold" onclick="downloadTrxExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Excel
+              </button>
+            </div>
+          </div>
+          <div id="trxModalList" class="small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL PREVIEW TIKET (LAPTOP / DESKTOP) -->
   <div class="modal fade" id="tiketModal" tabindex="-1" aria-hidden="true">
