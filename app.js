@@ -265,3 +265,41 @@ async function verif(id_transaksi, status) {
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) showDashboard();
 }
+
+// Hitung live estimasi pemakaian & tagihan HIPAM (Beban 5.000 + 1.500/m3)
+function hitungEstimasiHipam() {
+  const awal = Number(document.getElementById('mAwal')?.value || 0);
+  const akhir = Number(document.getElementById('mAkhir')?.value || 0);
+  const pakai = Math.max(0, akhir - awal);
+  const tagihan = 5000 + (pakai * 1500);
+  const elPakai = document.getElementById('mEstPakai');
+  const elTag = document.getElementById('mEstTagihan');
+  if (elPakai) elPakai.textContent = `${pakai} m³`;
+  if (elTag) elTag.textContent = rupiah(tagihan);
+}
+
+// Submit Input Meteran HIPAM ke Code.gs
+async function handleInputMeteran(e) {
+  e.preventDefault();
+  const blok = document.getElementById('mBlok').value.trim().toUpperCase();
+  const file = document.getElementById('mFoto').files[0];
+  const foto_base64 = file ? await fileToCompressedBase64(file, 1000, 0.72) : '';
+
+  const res = await callApi({
+    action: 'inputMeteran',
+    id_rumah: blok,
+    rt: session.rt_akses === 'SEMUA' ? 'RW 28' : session.rt_akses,
+    meter_awal: document.getElementById('mAwal').value,
+    meter_akhir: document.getElementById('mAkhir').value,
+    kondisi: document.getElementById('mKondisi').value,
+    foto_base64,
+    id_admin: session.id_admin || 'HPM-01'
+  });
+
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) {
+    e.target.reset();
+    hitungEstimasiHipam();
+    showDashboard();
+  }
+}
