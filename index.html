@@ -411,6 +411,49 @@
             <span id="cntAdminTrx" class="badge bg-danger ms-1">0</span>
           </h6>
           <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
+
+          <hr class="my-3">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-cash-coin me-2 text-danger"></i>Catat Pengeluaran Kas</h6>
+          <form onsubmit="handleSubmitPengeluaran(event)">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Cost Center</label>
+                <select id="pkCC" class="form-select form-select-sm" required>
+                  <option value="CC-01">CC-01 (Operasional)</option>
+                  <option value="CC-02">CC-02 (Keamanan)</option>
+                  <option value="CC-03">CC-03 (Kebersihan)</option>
+                  <option value="CC-04">CC-04 (Sosial)</option>
+                  <option value="CC-05">CC-05 (Kas Umum/RW)</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Metode</label>
+                <select id="pkMetode" class="form-select form-select-sm">
+                  <option value="CASH">Tunai (Cash)</option>
+                  <option value="TRANSFER">Transfer Bank</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Nominal (Rp)</label>
+                <input type="number" id="pkNominal" class="form-control form-control-sm" min="1" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Ref / Kode Project</label>
+                <input type="text" id="pkRef" class="form-control form-control-sm" placeholder="Opsional: PRJ-..." />
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Keterangan</label>
+              <input type="text" id="pkKet" class="form-control form-control-sm" placeholder="Misal: Beli lampu taman" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Foto Nota / Kwitansi</label>
+              <input type="file" id="pkFoto" accept="image/*" class="form-control form-control-sm" required />
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">Simpan Pengeluaran</button>
+          </form>
         </div>
 
         <!-- KHUSUS SEKRETARIS / SUPERADMIN -->
@@ -494,7 +537,88 @@
             <i class="bi bi-kanban me-2"></i>Daftar Project (Semua Admin)
             <span id="cntAdminProject" class="badge bg-success ms-1">0</span>
           </h6>
-          <div id="projectAdminList" class="small text-muted">Belum ada project aktif.</div>
+          <div id="projectAdminList" class="small text-muted mb-3">Belum ada project aktif.</div>
+
+          <ul class="nav nav-pills nav-fill mb-2 gap-1 bg-light p-1 rounded-3">
+            <li class="nav-item"><button type="button" class="nav-link active py-1 small" data-bs-toggle="pill" data-bs-target="#panePrj">+ Project</button></li>
+            <li class="nav-item"><button type="button" class="nav-link py-1 small" data-bs-toggle="pill" data-bs-target="#paneLkb">+ LKB</button></li>
+            <li class="nav-item"><button type="button" class="nav-link py-1 small" data-bs-toggle="pill" data-bs-target="#paneSps">+ SPS</button></li>
+          </ul>
+
+          <div class="tab-content">
+            <!-- Form Tambah Project -->
+            <div class="tab-pane fade show active" id="panePrj">
+              <form onsubmit="handleSubmitProject(event)">
+                <div class="mb-2">
+                  <input type="text" id="prjNama" class="form-control form-control-sm" placeholder="Nama Project" required />
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <select id="prjScope" class="form-select form-select-sm">
+                      <option value="RW 28">RW 28 (Semua)</option>
+                      <option value="RT 20">RT 20</option>
+                      <option value="RT 21">RT 21</option>
+                      <option value="RT 22">RT 22</option>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <input type="number" id="prjBudget" class="form-control form-control-sm" placeholder="Est. Anggaran (Rp)" required />
+                  </div>
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6"><input type="date" id="prjMulai" class="form-control form-control-sm" required /></div>
+                  <div class="col-6"><input type="date" id="prjSelesai" class="form-control form-control-sm" required /></div>
+                </div>
+                <div class="mb-2">
+                  <input type="text" id="prjPic" class="form-control form-control-sm" placeholder="Nama PIC" required />
+                </div>
+                <button type="submit" class="btn btn-gk btn-sm w-100 fw-semibold">Buat Project Baru</button>
+              </form>
+            </div>
+
+            <!-- Form Tambah LKB -->
+            <div class="tab-pane fade" id="paneLkb">
+              <form onsubmit="handleSubmitLKB(event)">
+                <div class="mb-2">
+                  <select id="lkbProject" class="form-select form-select-sm project-select" required>
+                    <option value="">-- Pilih Project --</option>
+                  </select>
+                </div>
+                <div class="mb-2">
+                  <input type="text" id="lkbBarang" class="form-control form-control-sm" placeholder="Nama Barang / Jasa" required />
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-4"><input type="number" id="lkbQty" class="form-control form-control-sm" placeholder="Qty" min="1" required /></div>
+                  <div class="col-4"><input type="text" id="lkbSatuan" class="form-control form-control-sm" placeholder="Satuan (pcs/sak)" required /></div>
+                  <div class="col-4"><input type="number" id="lkbHarga" class="form-control form-control-sm" placeholder="Harga/unit" min="0" required /></div>
+                </div>
+                <button type="submit" class="btn btn-gk btn-sm w-100 fw-semibold">Tambah Item LKB</button>
+              </form>
+            </div>
+
+            <!-- Form Tambah SPS -->
+            <div class="tab-pane fade" id="paneSps">
+              <form onsubmit="handleSubmitSPS(event)">
+                <div class="mb-2">
+                  <select id="spsProject" class="form-select form-select-sm project-select" required>
+                    <option value="">-- Pilih Project --</option>
+                  </select>
+                </div>
+                <div class="mb-2">
+                  <input type="text" id="spsDonatur" class="form-control form-control-sm" placeholder="Nama Donatur / Blok" required />
+                </div>
+                <div class="mb-2">
+                  <input type="text" id="spsBarang" class="form-control form-control-sm" placeholder="Nama Barang / Jasa" required />
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-4"><input type="number" id="spsQty" class="form-control form-control-sm" placeholder="Qty" min="1" required /></div>
+                  <div class="col-4"><input type="text" id="spsSatuan" class="form-control form-control-sm" placeholder="Satuan" required /></div>
+                  <div class="col-4"><input type="number" id="spsNilai" class="form-control form-control-sm" placeholder="Est. Nilai Rp" min="0" /></div>
+                </div>
+                <button type="submit" class="btn btn-gk btn-sm w-100 fw-semibold">Catat Sumbangan (SPS)</button>
+              </form>
+            </div>
+          </div>
         </div>
 
       </div>
