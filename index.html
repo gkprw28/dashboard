@@ -585,7 +585,29 @@
         <!-- MASTER TARIF (BENDAHARA & SUPERADMIN) -->
         <div id="cardAdminTarif" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-tags me-2"></i>Master Tarif RT/RW</h6>
-          <div id="masterTarifList" class="small text-muted">Memuat tarif...</div>
+          <form onsubmit="simpanMasterTarifBaru(event)" class="border rounded-3 p-2 bg-light mb-3">
+            <div class="small fw-bold mb-2">Tambah Perubahan Tarif Baru</div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <input type="text" id="trfNama" class="form-control form-control-sm" value="Iuran RT Bulanan" placeholder="Nama Iuran" required />
+              </div>
+              <div class="col-6">
+                <input type="number" id="trfNominal" class="form-control form-control-sm" placeholder="Nominal (Rp)" min="1" required />
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small mb-0">Efektif Mulai</label>
+                <input type="date" id="trfMulai" class="form-control form-control-sm" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small mb-0">Efektif Sampai (Opsional)</label>
+                <input type="date" id="trfSampai" class="form-control form-control-sm" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-gk btn-sm w-100 fw-semibold">Simpan Tarif Baru</button>
+          </form>
+          <div id="masterTarifList" class="small text-muted">Memuat riwayat tarif...</div>
         </div>
 
         <!-- APPROVAL DATA WARGA (SEKRETARIS, KETUA RT, SUPERADMIN) -->
@@ -678,11 +700,32 @@
 
           <hr class="my-3">
           <h6 class="fw-bold mb-2 small" style="color:var(--gk-green);"><i class="bi bi-tags me-1"></i>Master Tarif HIPAM</h6>
-          <div id="masterTarifHipamList" class="small text-muted">Memuat tarif HIPAM...</div>
+          <form onsubmit="simpanMasterTarifHipamBaru(event)" class="border rounded-3 p-2 bg-light mb-2">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <input type="text" id="trfhNama" class="form-control form-control-sm" value="Tarif per m3" placeholder="Komponen" required />
+              </div>
+              <div class="col-6">
+                <input type="number" id="trfhNominal" class="form-control form-control-sm" placeholder="Nominal (Rp)" min="0" required />
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small mb-0">Efektif Mulai</label>
+                <input type="date" id="trfhMulai" class="form-control form-control-sm" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small mb-0">Efektif Sampai (Opsional)</label>
+                <input type="date" id="trfhSampai" class="form-control form-control-sm" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-info text-white btn-sm w-100 fw-semibold">Simpan Tarif HIPAM Baru</button>
+          </form>
+          <div id="masterTarifHipamList" class="small text-muted">Memuat riwayat tarif HIPAM...</div>
         </div>
 
         <!-- LAPORAN WARGA -->
-        <div id="cardAdminLaporan" class="card p-3 mb-3">
+        <div id="cardAdminLaporan" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Sesuai RT)
             <span id="cntAdminTiket" class="badge bg-info text-dark ms-1">0</span>
@@ -691,7 +734,7 @@
         </div>
 
         <!-- DAFTAR PROJECT -->
-        <div id="cardAdminProject" class="card p-3">
+        <div id="cardAdminProject" class="card p-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-kanban me-2"></i>Daftar Project
             <span id="cntAdminProject" class="badge bg-success ms-1">0</span>
