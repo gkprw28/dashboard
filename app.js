@@ -1,5 +1,6 @@
 /**
-- FRONTEND APP.JS — PORTAL GRAND KENCANA PURWOSARI T1 (RW 28)
+ * FRONTEND APP.JS — PORTAL GRAND KENCANA PURWOSARI T1 (RW 28)
+ * Updated: Dynamic Tariff, Admin Kas Nav, Safe Image, UTF-8 CSV, Kwitansi Print, Validation
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -10,6 +11,7 @@ let blokListCache = [];
 let allTrxHistoryCache = [];
 let myTrxCache = [];
 let pendingTrxCache = [];
+let activeTarif = { iuran_rt: 55000, hipam_beban: 5000, hipam_per_m3: 1500 };
 let tagihanCache = { iuranTotal: 55000, iuranBulan: [], hipamTotal: 0, hipamBulan: [], totalAkumulasi: 55000 };
 let expectedNominalBayar = 55000;
 let hipamStream = null;
@@ -64,14 +66,19 @@ function setBadge(id, count, show) {
 async function callApi(payload) {
   showLoader(true);
   try {
+    // Sisipkan token/identitas sesi bila tersedia untuk validasi sisi server
+    const enriched = session
+      ? { ...payload, _session_role: session.role, _session_user: session.id_admin || session.id_user || '' }
+      : payload;
+
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(enriched)
     });
     return await res.json();
   } catch (err) {
-    return { ok: false, msg: 'Gagal terhubung ke server: ' + err.message };
+    return { ok: false, msg: 'Gagal terhubung ke server (cek koneksi internet): ' + err.message };
   } finally {
     showLoader(false);
   }
@@ -91,12 +98,22 @@ function compressImage(file, maxWidth = 1024, quality = 0.72) {
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('Format gambar tidak didukung atau file rusak. Gunakan JPG/PNG.'));
       img.src = e.target.result;
     };
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
     reader.readAsDataURL(file);
   });
+}
+
+async function safeCompressImage(file, maxWidth = 1024, quality = 0.72) {
+  if (!file) return '';
+  try {
+    return await compressImage(file, maxWidth, quality);
+  } catch (err) {
+    showAlert(err.message || 'Gagal memproses gambar.', 'warning');
+    return null;
+  }
 }
 
 function switchTab(tabId, btnEl) {
@@ -152,6 +169,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (document.getElementById('bPeriode')) document.getElementById('bPeriode').value = ym;
   if (document.getElementById('btPeriode')) document.getElementById('btPeriode').value = ym;
 
+  // Auto-fill Meter Awal saat officer memilih blok HIPAM
+  const mBlokEl = document.getElementById('mBlok');
+  if (mBlokEl) {
+    mBlokEl.addEventListener('change', autoFillMeterAwal);
+  }
+
   await loadBlokList();
 
   if (session) {
@@ -169,6 +192,16 @@ async function loadBlokList() {
   const opts = blokListCache.map(b => `<option value="${b.id}">${b.rt} • HIPAM: ${b.status_hipam}</option>`).join('');
   if (document.getElementById('blokOptions')) document.getElementById('blokOptions').innerHTML = opts;
   if (document.getElementById('blokOptionsAdmin')) document.getElementById('blokOptionsAdmin').innerHTML = opts;
+}
+
+function autoFillMeterAwal() {
+  const blok = (document.getElementById('mBlok')?.value || '').trim().toUpperCase();
+  const rObj = blokListCache.find(b => String(b.id || '').toUpperCase() === blok);
+  const mAwal = document.getElementById('mAwal');
+  if (rObj && rObj.meter_akhir !== undefined && mAwal && mAwal.value === '') {
+    mAwal.value = rObj.meter_akhir;
+    hitungEstimasiHipam();
+  }
 }
 
 async function handleLoginWarga(e) {
@@ -210,7 +243,7 @@ function logout() {
 }
 
 // ==========================================
-// DYNAMIC HERO NAVBAR PENGURUS + BADGE + 1 CARD AKTIF
+// DYNAMIC HERO NAVBAR PENGURUS + BADGE + KAS + 1 CARD AKTIF
 // ==========================================
 function buildAdminHeroNavbar(counts = {}) {
   const nav = document.getElementById('mainTabs');
@@ -226,7 +259,9 @@ function buildAdminHeroNavbar(counts = {}) {
   const isKetuaRT    = r.startsWith('ADMIN_RT');
   const isPengurusRT = r.startsWith('PENGURUS_RT');
 
-  const items = [];
+  const items = [
+    { icon: 'bi-pie-chart-fill', label: 'Kas', target: 'tabTransparansi', isTab: true, badge: 0 }
+  ];
   if (isSuper || isBendahara || isHipam)    items.push({ icon: 'bi-check2-square', label: 'Approval', target: 'cardAdminKeuangan', badge: counts.trx || 0 });
   if (isSuper || isSekretaris || isKetuaRT) items.push({ icon: 'bi-person-check', label: 'Data', target: 'cardAdminSekretaris', badge: counts.upd || 0 });
   if (isSuper || isHipam)                   items.push({ icon: 'bi-droplet-half', label: 'Meter', target: 'cardInputHipam', badge: 0 });
@@ -237,15 +272,20 @@ function buildAdminHeroNavbar(counts = {}) {
   }
 
   nav.innerHTML = items.map((it, i) => `
-    <button class="nav-link ${i === 0 ? 'active' : ''}" onclick="focusAdminCard('${it.target}', this)">
+    <button class="nav-link ${i === 1 || (items.length === 1 && i === 0) ? 'active' : ''}"
+      onclick="${it.isTab ? `switchTab('${it.target}', this)` : `focusAdminCard('${it.target}', this)`}">
       <i class="bi ${it.icon}"></i><span>${it.label}</span>
       ${it.badge > 0 ? `<span class="nav-badge">${it.badge}</span>` : ''}
     </button>
   `).join('');
   nav.style.maxWidth = items.length > 5 ? '640px' : '480px';
 
-  // Tampilkan hanya card pertama saat dashboard pertama dibuka
-  if (items.length) focusAdminCard(items[0].target, nav.querySelector('.nav-link'));
+  // Default buka card admin pertama (setelah tab Kas)
+  const firstAdminItem = items.find(it => !it.isTab);
+  if (firstAdminItem) {
+    const btns = nav.querySelectorAll('.nav-link');
+    focusAdminCard(firstAdminItem.target, btns[1] || btns[0]);
+  }
 }
 
 function focusAdminCard(cardId, btnEl) {
@@ -254,7 +294,6 @@ function focusAdminCard(cardId, btnEl) {
   document.querySelectorAll('#mainTabs .nav-link').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
 
-  // Sembunyikan semua card admin, lalu tampilkan hanya yang dipilih
   ADMIN_CARDS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
   document.getElementById(cardId)?.classList.remove('hidden');
 }
@@ -275,9 +314,7 @@ async function showDashboard() {
   const divUpper = String(session.divisi || '').toUpperCase();
 
   const isSuper      = roleUpper === 'SUPERADMIN';
-  const isKetuaRT    = roleUpper.startsWith('ADMIN_RT');
   const isBendahara  = divUpper === 'BENDAHARA';
-  const isSekretaris = divUpper === 'SEKRETARIS';
   const isHipam      = divUpper === 'HIPAM' || roleUpper === 'ADMIN_HIPAM';
 
   document.getElementById('userLabel').textContent = session.nama;
@@ -294,6 +331,11 @@ async function showDashboard() {
     id_rumah: session.id_rumah || ''
   });
   if (!res.ok) return showAlert(res.msg, 'danger');
+
+  // Update activeTarif dari backend jika tersedia
+  if (res.activeTarif) {
+    activeTarif = { ...activeTarif, ...res.activeTarif };
+  }
 
   // 1. Posisi Kas
   const cashVal = Number(res.posisiKas?.cash?.saldo || 0);
@@ -411,7 +453,7 @@ async function showDashboard() {
     return;
   }
 
-  // 4. TAMPILAN KHUSUS ADMIN / PENGURUS (RBAC + DYNAMIC HERO NAVBAR + BADGE + 1 CARD AKTIF)
+  // 4. TAMPILAN KHUSUS ADMIN / PENGURUS
   pendingTrxCache = res.pendingTrx || [];
   const tiketList = (res.tiketList || []).slice().reverse();
   const projectList = res.projectList || [];
@@ -431,17 +473,14 @@ async function showDashboard() {
   document.getElementById('cntAdminTiket').textContent = cntTiket;
   document.getElementById('cntAdminProject').textContent = cntPrj;
 
-  // Bangun Hero Navbar lengkap dengan badge & otomatis tampilkan 1 card pertama
   buildAdminHeroNavbar({ trx: cntTrx, upd: cntUpd, tiket: cntTiket, project: cntPrj });
 
-  // Dropdown alokasi donasi (Project / Tiket)
   const alokasiOptions = [
     '<option value="">-- Pilih Alokasi Donasi (Opsional) --</option>',
     ...projectList.map(pr => `<option value="PRJ:${pr.ID_Project}">[Project] ${pr.ID_Project} — ${pr.Nama_Project}</option>`),
     ...lapList.map(k => `<option value="TKT:${k.ID_Tiket}">[Tiket] ${k.ID_Tiket} — ${k.Judul_Keperluan}</option>`)
   ].join('');
 
-  // Render Pending Approval Pembayaran
   const pEl = document.getElementById('pendingList');
   pEl.innerHTML = pendingTrxCache.length ? pendingTrxCache.map((t, i) => {
     const isDonasi = String(t.Mode_Ref || '').toUpperCase() === 'DONASI';
@@ -469,7 +508,6 @@ async function showDashboard() {
     `;
   }).join('') : '<div class="text-muted">Tidak ada transaksi pending.</div>';
 
-  // Render Approval Update Data Warga
   document.getElementById('updateWargaList').innerHTML = updList.length ? updList.map(k => {
     let info = '';
     try {
@@ -491,7 +529,6 @@ async function showDashboard() {
     `;
   }).join('') : 'Tidak ada pengajuan perubahan data.';
 
-  // Render Laporan Warga
   document.getElementById('tiketAdminList').innerHTML = lapList.length ? lapList.map(k => `
     <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center" style="cursor:pointer;" onclick="openTiketDetail('${k.ID_Tiket}', true)">
       <div>
@@ -502,7 +539,6 @@ async function showDashboard() {
     </div>
   `).join('') : 'Belum ada tiket masuk.';
 
-  // Render Project
   document.getElementById('projectAdminList').innerHTML = projectList.length ? projectList.map(pr => `
     <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center" style="cursor:pointer;" onclick="previewProject('${pr.ID_Project}')">
       <div>
@@ -522,12 +558,13 @@ async function showDashboard() {
 }
 
 // ==========================================
-// PREVIEW HANDLERS (TRANSAKSI, UPDATE DATA, TIKET, PROJECT)
+// PREVIEW HANDLERS & CETAK KWITANSI
 // ==========================================
 function previewTransaksiByIdx(idx, isAdmin) {
   const trxObj = isAdmin ? pendingTrxCache[idx] : myTrxCache[idx];
   if (!trxObj) return;
   const canCancel = !isAdmin && trxObj.Status_Verif === 'PENDING';
+  const canPrint = trxObj.Status_Verif === 'APPROVED';
   const body = `
     <div class="small mb-2">
       <div><strong>ID:</strong> ${trxObj.ID_Transaksi}</div>
@@ -539,10 +576,37 @@ function previewTransaksiByIdx(idx, isAdmin) {
     </div>
     ${renderDriveEmbed(trxObj.Link_Bukti, 'Bukti Pembayaran')}
   `;
-  const footer = canCancel
-    ? `<button class="btn btn-danger btn-sm" onclick="batalkanTransaksi('${trxObj.ID_Transaksi}')">Batalkan Pengajuan</button>`
-    : '';
+  let footer = '';
+  if (canCancel) footer += `<button class="btn btn-danger btn-sm" onclick="batalkanTransaksi('${trxObj.ID_Transaksi}')">Batalkan Pengajuan</button>`;
+  if (canPrint) footer += `<button class="btn btn-outline-success btn-sm" onclick="cetakKwitansi('${trxObj.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Cetak Kwitansi</button>`;
   showPreviewModal(`Preview Transaksi ${trxObj.ID_Transaksi}`, body, footer);
+}
+
+function cetakKwitansi(id_transaksi) {
+  const t = [...myTrxCache, ...allTrxHistoryCache].find(x => x.ID_Transaksi === id_transaksi);
+  if (!t) return;
+  const win = window.open('', '_blank', 'width=600,height=420');
+  if (!win) return showAlert('Popup diblokir browser. Izinkan popup untuk mencetak kwitansi.', 'warning');
+  win.document.write(`
+    <html><head><title>Kwitansi ${t.ID_Transaksi}</title>
+    <style>body{font-family:system-ui,sans-serif;padding:24px;color:#143d2b} .box{border:2px solid #143d2b;border-radius:12px;padding:20px} h2{margin:0 0 8px} table{width:100%;margin-top:12px;font-size:14px} td{padding:4px 0}</style>
+    </head><body>
+    <div class="box">
+      <h2>KWITANSI PEMBAYARAN</h2>
+      <div>Grand Kencana Purwosari T1 — RW 28</div><hr/>
+      <table>
+        <tr><td>No. Transaksi</td><td>: <strong>${t.ID_Transaksi}</strong></td></tr>
+        <tr><td>Tanggal</td><td>: ${t.Tanggal}</td></tr>
+        <tr><td>Blok / RT</td><td>: ${t.ID_Rumah_Ref} (${t.RT})</td></tr>
+        <tr><td>Kategori</td><td>: ${t.Mode_Ref} (${t.Metode})</td></tr>
+        <tr><td>Nominal</td><td>: <strong>${rupiah(t.Nominal_Rp)}</strong></td></tr>
+        <tr><td>Keterangan</td><td>: ${t.Keterangan || '-'}</td></tr>
+        <tr><td>Status</td><td>: <strong>LUNAS (APPROVED)</strong></td></tr>
+      </table>
+    </div>
+    <script>window.print();</script></body></html>
+  `);
+  win.document.close();
 }
 
 async function batalkanTransaksi(id_transaksi) {
@@ -623,13 +687,20 @@ function previewProject(id_project) {
 }
 
 // ==========================================
-// MASTER TARIF RT & HIPAM (RIWAYAT + EFEKTIF)
+// MASTER TARIF RT & HIPAM (RIWAYAT + EFEKTIF + SYNC activeTarif)
 // ==========================================
 async function loadMasterTarifUI() {
   const res = await callApi({ action: 'getMasterTarif' });
   const el = document.getElementById('masterTarifList');
   if (!res.ok || !el) return;
   const list = (res.list || []).slice().reverse();
+
+  // Sinkronisasi tarif aktif Iuran RT
+  const aktif = list.find(t => !t.Efektif_Sampai);
+  if (aktif && Number(aktif.Nominal_Rp) > 0) {
+    activeTarif.iuran_rt = Number(aktif.Nominal_Rp);
+  }
+
   el.innerHTML = list.length ? list.map(t => `
     <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
       <div>
@@ -643,16 +714,26 @@ async function loadMasterTarifUI() {
 
 async function simpanMasterTarifBaru(e) {
   e.preventDefault();
+  const mulai = document.getElementById('trfMulai').value;
+  const sampai = document.getElementById('trfSampai').value;
+  if (sampai && sampai < mulai) {
+    return showAlert('Tanggal Efektif Sampai tidak boleh lebih awal dari Efektif Mulai.', 'warning');
+  }
   const res = await callApi({
     action: 'updateMasterTarif',
     id_admin: session.id_admin,
     nama_iuran: document.getElementById('trfNama').value.trim(),
     nominal_rp: document.getElementById('trfNominal').value,
-    efektif_mulai: document.getElementById('trfMulai').value,
-    efektif_sampai: document.getElementById('trfSampai').value
+    efektif_mulai: mulai,
+    efektif_sampai: sampai
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
-  if (res.ok) { e.target.reset(); loadMasterTarifUI(); }
+  if (res.ok) {
+    document.getElementById('trfNominal').value = '';
+    document.getElementById('trfMulai').value = '';
+    document.getElementById('trfSampai').value = '';
+    loadMasterTarifUI();
+  }
 }
 
 async function loadMasterTarifHipamUI() {
@@ -660,6 +741,14 @@ async function loadMasterTarifHipamUI() {
   const el = document.getElementById('masterTarifHipamList');
   if (!res.ok || !el) return;
   const list = (res.list || []).slice().reverse();
+
+  // Sinkronisasi tarif aktif HIPAM
+  list.filter(t => !t.Efektif_Sampai).forEach(t => {
+    const nama = String(t.Nama_Tarif || t.Komponen || '').toLowerCase();
+    if (nama.includes('beban') || nama.includes('abodemen')) activeTarif.hipam_beban = Number(t.Nominal_Rp || 0);
+    if (nama.includes('m3') || nama.includes('kubik') || nama.includes('pakai')) activeTarif.hipam_per_m3 = Number(t.Nominal_Rp || 0);
+  });
+
   el.innerHTML = list.length ? list.map(t => `
     <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2">
       <div>
@@ -673,20 +762,30 @@ async function loadMasterTarifHipamUI() {
 
 async function simpanMasterTarifHipamBaru(e) {
   e.preventDefault();
+  const mulai = document.getElementById('trfhMulai').value;
+  const sampai = document.getElementById('trfhSampai').value;
+  if (sampai && sampai < mulai) {
+    return showAlert('Tanggal Efektif Sampai tidak boleh lebih awal dari Efektif Mulai.', 'warning');
+  }
   const res = await callApi({
     action: 'updateMasterTarifHipam',
     id_admin: session.id_admin,
     nama_tarif: document.getElementById('trfhNama').value.trim(),
     nominal_rp: document.getElementById('trfhNominal').value,
-    efektif_mulai: document.getElementById('trfhMulai').value,
-    efektif_sampai: document.getElementById('trfhSampai').value
+    efektif_mulai: mulai,
+    efektif_sampai: sampai
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
-  if (res.ok) { e.target.reset(); loadMasterTarifHipamUI(); }
+  if (res.ok) {
+    document.getElementById('trfhNominal').value = '';
+    document.getElementById('trfhMulai').value = '';
+    document.getElementById('trfhSampai').value = '';
+    loadMasterTarifHipamUI();
+  }
 }
 
 // ==========================================
-// WARGA: 3 MENU BAYAR + MODAL TRANSAKSI EXCEL
+// WARGA: 3 MENU BAYAR + MODAL TRANSAKSI EXCEL (UTF-8 BOM)
 // ==========================================
 function pilihJenisBayar(jenis) {
   document.getElementById('bJenis').value = jenis;
@@ -701,19 +800,20 @@ function pilihJenisBayar(jenis) {
   const val   = document.getElementById('bHighlightTagihan');
   const sub   = document.getElementById('bHighlightSub');
   const box   = document.getElementById('bHighlightBox');
+  const nomEl = document.getElementById('bNominal');
 
   if (jenis === 'IURAN_RT') {
-    expectedNominalBayar = tagihanCache.iuranTotal || 55000;
+    expectedNominalBayar = tagihanCache.iuranTotal || activeTarif.iuran_rt;
     label.textContent = 'Sisa Tagihan Iuran Bulanan:';
     val.textContent = rupiah(tagihanCache.iuranTotal);
     if (tagihanCache.iuranTotal > 0) {
       box.className = 'alert alert-warning py-2 px-3 mb-3';
       sub.textContent = `Tunggakan bulan: ${tagihanCache.iuranBulan.join(', ')}`;
-      document.getElementById('bNominal').value = tagihanCache.iuranTotal;
+      nomEl.value = tagihanCache.iuranTotal;
     } else {
       box.className = 'alert alert-success py-2 px-3 mb-3';
       sub.textContent = 'Tidak ada tagihan bulan ini. Pembayaran akan dialokasikan ke bulan selanjutnya.';
-      document.getElementById('bNominal').value = 55000;
+      nomEl.value = activeTarif.iuran_rt;
     }
   } else if (jenis === 'HIPAM') {
     expectedNominalBayar = tagihanCache.hipamTotal || 0;
@@ -722,10 +822,11 @@ function pilihJenisBayar(jenis) {
     if (tagihanCache.hipamTotal > 0) {
       box.className = 'alert alert-warning py-2 px-3 mb-3';
       sub.textContent = `Tunggakan periode: ${tagihanCache.hipamBulan.join(', ')}`;
-      document.getElementById('bNominal').value = tagihanCache.hipamTotal;
+      nomEl.value = tagihanCache.hipamTotal;
     } else {
       box.className = 'alert alert-success py-2 px-3 mb-3';
       sub.textContent = 'Tidak ada tagihan HIPAM bulan ini. Pembayaran akan dialokasikan ke bulan selanjutnya.';
+      nomEl.value = '';
     }
   } else {
     expectedNominalBayar = 0;
@@ -733,6 +834,7 @@ function pilihJenisBayar(jenis) {
     label.textContent = 'Donasi / Sumbangan Sukarela';
     val.textContent = 'Bebas';
     sub.textContent = 'Admin dapat mengalokasikan donasi ini ke Project atau Laporan Warga.';
+    nomEl.value = '';
   }
   cekSelisihBayar();
 }
@@ -760,7 +862,8 @@ async function handleSubmitBayar(e) {
   e.preventDefault();
   const file = document.getElementById('bFoto').files[0];
   if (!file) return showAlert('Foto bukti pembayaran wajib di-upload.', 'warning');
-  const foto_base64 = await compressImage(file);
+  const foto_base64 = await safeCompressImage(file);
+  if (!foto_base64) return;
 
   const res = await callApi({
     action: 'submitBayar',
@@ -817,7 +920,7 @@ function downloadTrxExcel() {
   if (!list.length) return showAlert('Tidak ada data untuk di-download.', 'warning');
   const headers = ['ID_Transaksi', 'Tanggal', 'RT', 'Tipe', 'ID_CC', 'Kategori', 'Metode', 'Nominal_Rp', 'Keterangan'];
   const rows = list.map(t => headers.map(h => `"${String(t[h === 'Kategori' ? 'Mode_Ref' : h] || '').replace(/"/g, '""')}"`).join(','));
-  const csv = [headers.join(','), ...rows].join('\n');
+  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -845,6 +948,12 @@ async function handleSubmitUpdateWarga(e) {
   e.preventDefault();
   const ktpFile = document.getElementById('pKtp').files[0];
   const kkFile  = document.getElementById('pKk').files[0];
+
+  const ktp_base64 = ktpFile ? await safeCompressImage(ktpFile, 1280, 0.78) : '';
+  if (ktpFile && ktp_base64 === null) return;
+  const kk_base64 = kkFile ? await safeCompressImage(kkFile, 1280, 0.78) : '';
+  if (kkFile && kk_base64 === null) return;
+
   const res = await callApi({
     action: 'submitUpdateWarga',
     id_user: session.id_user,
@@ -857,8 +966,8 @@ async function handleSubmitUpdateWarga(e) {
     tgl_keluar: document.getElementById('pTglKeluar').value,
     penanggung_rt: document.getElementById('pPenanggungRT').value,
     penanggung_hipam: document.getElementById('pPenanggungHipam').value,
-    ktp_base64: ktpFile ? await compressImage(ktpFile, 1280, 0.78) : '',
-    kk_base64: kkFile ? await compressImage(kkFile, 1280, 0.78) : ''
+    ktp_base64,
+    kk_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) showDashboard();
@@ -867,6 +976,9 @@ async function handleSubmitUpdateWarga(e) {
 async function handleSubmitTiket(e) {
   e.preventDefault();
   const file = document.getElementById('tFoto').files[0];
+  const foto_base64 = file ? await safeCompressImage(file) : '';
+  if (file && foto_base64 === null) return;
+
   const res = await callApi({
     action: 'submitTiket',
     id_rumah: session.id_rumah,
@@ -874,7 +986,7 @@ async function handleSubmitTiket(e) {
     jenis: document.getElementById('tJenis').value,
     judul: document.getElementById('tJudul').value.trim(),
     deskripsi: document.getElementById('tDesk').value.trim(),
-    foto_base64: file ? await compressImage(file) : ''
+    foto_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) { e.target.reset(); showDashboard(); }
@@ -912,6 +1024,9 @@ async function handleSubmitBayarTunai(e) {
   e.preventDefault();
   const file = document.getElementById('btFoto').files[0];
   if (!file) return showAlert('Foto bukti tunai wajib di-upload.', 'warning');
+  const foto_base64 = await safeCompressImage(file);
+  if (!foto_base64) return;
+
   const res = await callApi({
     action: 'submitBayarTunai',
     id_admin: session.id_admin,
@@ -920,7 +1035,7 @@ async function handleSubmitBayarTunai(e) {
     jenis: document.getElementById('btJenis').value,
     nominal: document.getElementById('btNominal').value,
     keterangan: document.getElementById('btKet').value.trim(),
-    foto_base64: await compressImage(file)
+    foto_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) { e.target.reset(); showDashboard(); }
@@ -929,6 +1044,9 @@ async function handleSubmitBayarTunai(e) {
 async function handleSubmitPengeluaran(e) {
   e.preventDefault();
   const file = document.getElementById('pkFoto').files[0];
+  const foto_base64 = file ? await safeCompressImage(file) : '';
+  if (file && foto_base64 === null) return;
+
   const res = await callApi({
     action: 'submitPengeluaran',
     id_admin: session.id_admin,
@@ -938,7 +1056,7 @@ async function handleSubmitPengeluaran(e) {
     nominal: document.getElementById('pkNominal').value,
     id_ref: document.getElementById('pkRef').value.trim(),
     keterangan: document.getElementById('pkKet').value.trim(),
-    foto_base64: file ? await compressImage(file) : ''
+    foto_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) { e.target.reset(); showDashboard(); }
@@ -949,7 +1067,7 @@ function hitungEstimasiHipam() {
   const akhir = Number(document.getElementById('mAkhir').value || 0);
   const pakai = Math.max(0, akhir - awal);
   document.getElementById('mEstPakai').textContent = `${pakai} m³`;
-  document.getElementById('mEstTagihan').textContent = rupiah(5000 + (pakai * 1500));
+  document.getElementById('mEstTagihan').textContent = rupiah(activeTarif.hipam_beban + (pakai * activeTarif.hipam_per_m3));
 }
 
 async function bukaKameraHipam() {
