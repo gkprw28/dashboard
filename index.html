@@ -191,13 +191,23 @@
       </div>
 
       <!-- Navigasi Tab -->
-      <ul class="nav nav-pills nav-fill mb-3 gap-1 bg-white p-2 rounded-4 shadow-sm" id="mainTabs">
-        <li class="nav-item"><button class="nav-link active" onclick="switchTab('tabTransparansi', this)"><i class="bi bi-pie-chart me-1"></i>Kas & CC</button></li>
-        <li class="nav-item" id="navBayar"><button class="nav-link" onclick="switchTab('tabBayar', this)"><i class="bi bi-wallet2 me-1"></i>Bayar</button></li>
-        <li class="nav-item" id="navProfil"><button class="nav-link" onclick="switchTab('tabProfil', this)"><i class="bi bi-person-vcard me-1"></i>Data Blok</button></li>
-        <li class="nav-item" id="navLapor"><button class="nav-link" onclick="switchTab('tabLapor', this)"><i class="bi bi-megaphone me-1"></i>Lapor</button></li>
-        <li class="nav-item hidden" id="navAdmin"><button class="nav-link" onclick="switchTab('tabAdmin', this)"><i class="bi bi-shield-check me-1"></i>Panel Admin</button></li>
-      </ul>
+      <nav id="mainTabs" class="bottom-nav">
+  <button class="nav-link active" onclick="switchTab('tabTransparansi', this)">
+    <i class="bi bi-pie-chart-fill"></i><span>Kas</span>
+  </button>
+  <button id="navProfil" class="nav-link" onclick="switchTab('tabProfil', this)">
+    <i class="bi bi-person-vcard-fill"></i><span>Data</span>
+  </button>
+  <button id="navBayar" class="nav-link nav-hero" onclick="switchTab('tabBayar', this)" title="Bayar Iuran">
+    <i class="bi bi-wallet2"></i>
+  </button>
+  <button id="navLapor" class="nav-link" onclick="switchTab('tabLapor', this)">
+    <i class="bi bi-megaphone-fill"></i><span>Lapor</span>
+  </button>
+  <button id="navAdmin" class="nav-link hidden" onclick="switchTab('tabAdmin', this)">
+    <i class="bi bi-shield-check"></i><span>Admin</span>
+  </button>
+</nav>
 
       <!-- TAB 1: TRANSPARANSI KAS & CC -->
       <div id="tabTransparansi" class="tab-pane-custom">
