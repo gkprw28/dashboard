@@ -3,6 +3,7 @@ const ADMIN_TOKEN = 'Port-Admin';
 
 let session = JSON.parse(localStorage.getItem('gkt1_session') || 'null');
 let myProfileCache = { has_ktp: false, has_kk: false };
+let expectedNominalBayar = 55000;
 let hipamStream = null;
 let hipamFotoBase64 = '';
 window.tiketAdminCache = [];
@@ -38,6 +39,10 @@ async function callApi(payload) {
 function showLoader(s) { document.getElementById('loader').classList.toggle('hidden', !s); }
 function hideAlert() { document.getElementById('alertBox').classList.add('hidden'); }
 function rupiah(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+function currentYearMonth() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 function showAlert(msg, type = 'success') {
   const box = document.getElementById('alertBox');
   box.className = `alert alert-${type} alert-dismissible fade show`;
@@ -116,14 +121,85 @@ function switchTab(tabId, btn) {
   document.querySelectorAll('.tab-pane-custom').forEach(el => el.classList.add('hidden'));
   document.getElementById(tabId).classList.remove('hidden');
   document.querySelectorAll('#mainTabs .nav-link').forEach(el => el.classList.remove('active'));
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
 }
 
+// ==========================================
+// HELPER TAGIHAN & KONTRAK
+// ==========================================
+function updateTagihanBayar() {
+  const jenis = document.getElementById('bJenis').value;
+  if (jenis === 'IURAN_RT') {
+    expectedNominalBayar = 55000;
+  } else {
+    expectedNominalBayar = 0; // HIPAM/DONASI fleksibel sesuai tagihan meteran/nominal
+  }
+  const hi = document.getElementById('bHighlightTagihan');
+  if (hi) hi.textContent = expectedNominalBayar > 0 ? rupiah(expectedNominalBayar) : 'Sesuai Tagihan / Sukarela';
+  if (expectedNominalBayar > 0) document.getElementById('bNominal').value = expectedNominalBayar;
+  cekSelisihBayar();
+}
+
+function cekSelisihBayar() {
+  const nominal = Number(document.getElementById('bNominal').value || 0);
+  const info = document.getElementById('bSelisihInfo');
+  const wajib = document.getElementById('bKetWajib');
+  if (!info || !wajib) return;
+
+  if (expectedNominalBayar > 0 && nominal !== expectedNominalBayar) {
+    const selisih = nominal - expectedNominalBayar;
+    info.textContent = selisih < 0
+      ? `Pembayaran KURANG ${rupiah(Math.abs(selisih))}. Keterangan wajib diisi!`
+      : `Pembayaran LEBIH ${rupiah(selisih)}. Keterangan wajib diisi!`;
+    info.classList.remove('hidden');
+    wajib.classList.remove('hidden');
+  } else {
+    info.classList.add('hidden');
+    wajib.classList.add('hidden');
+  }
+}
+
+function toggleTglKeluar() {
+  const status = document.getElementById('pStatus').value;
+  const wrap = document.getElementById('wrapTglKeluar');
+  const input = document.getElementById('pTglKeluar');
+  const isKontrak = status === 'KONTRAK';
+  wrap.classList.toggle('hidden', !isKontrak);
+  input.required = isKontrak;
+}
+
+function toggleModePenghuni() {
+  const mode = document.getElementById('pModePenghuni').value;
+  if (mode === 'BARU') {
+    document.getElementById('pNama').value = '';
+    document.getElementById('pHp').value = '';
+    document.getElementById('pDob').value = '';
+    document.getElementById('pTglKeluar').value = '';
+    document.getElementById('pStatus').value = 'KONTRAK';
+  } else if (myProfileCache) {
+    document.getElementById('pNama').value = myProfileCache.nama || '';
+    document.getElementById('pHp').value = myProfileCache.no_hp || '';
+    document.getElementById('pDob').value = myProfileCache.tgl_lahir || '';
+    document.getElementById('pStatus').value = myProfileCache.status_hunian || 'KONTRAK';
+    document.getElementById('pTglKeluar').value = myProfileCache.tgl_keluar || '';
+  }
+  toggleTglKeluar();
+}
+
+// ==========================================
+// DASHBOARD
+// ==========================================
 async function showDashboard() {
   document.getElementById('viewLoginWarga').classList.add('hidden');
   document.getElementById('viewLoginAdmin').classList.add('hidden');
   document.getElementById('viewDashboard').classList.remove('hidden');
   document.getElementById('btnLogout').classList.remove('hidden');
+
+  const ym = currentYearMonth();
+  const bPer = document.getElementById('bPeriode');
+  const btPer = document.getElementById('btPeriode');
+  if (bPer && !bPer.value) bPer.value = ym;
+  if (btPer && !btPer.value) btPer.value = ym;
 
   const isWarga = session.role === 'Warga';
   const div = String(session.divisi || '').toUpperCase();
@@ -135,15 +211,12 @@ async function showDashboard() {
     : `Divisi: ${div} • Akses: ${session.rt_akses}`;
   document.getElementById('userBadge').textContent = session.role;
 
-  // Identitas Blok di Form Tiket
   const tBadge = document.getElementById('tBlokBadge');
   if (tBadge) tBadge.textContent = isWarga ? `${session.id_rumah} • ${session.rt}` : `Admin: ${session.nama}`;
 
-  // Tampilkan Tab sesuai Role
   document.getElementById('navProfil').classList.toggle('hidden', !isWarga);
   document.getElementById('navAdmin').classList.toggle('hidden', isWarga);
 
-  // Kunci Card Panel Admin sesuai Divisi
   if (!isWarga) {
     document.getElementById('cardAdminKeuangan').classList.toggle('hidden', !(div === 'BENDAHARA' || isSuper));
     document.getElementById('cardAdminSekretaris').classList.toggle('hidden', !(div === 'SEKRETARIS' || isSuper));
@@ -170,8 +243,8 @@ async function showDashboard() {
     </div>
   `).join('');
 
-  // Load profil & riwayat pengajuan khusus Warga
   if (isWarga) {
+    updateTagihanBayar();
     const pr = await callApi({ action: 'getMyProfile', id_user: session.id_user, id_rumah: session.id_rumah });
     if (pr.ok && pr.profile) {
       myProfileCache = pr.profile;
@@ -180,6 +253,11 @@ async function showDashboard() {
       document.getElementById('pHp').value = pr.profile.no_hp || '';
       document.getElementById('pDob').value = pr.profile.tgl_lahir || '';
       document.getElementById('pStatus').value = pr.profile.status_hunian || 'PEMILIK';
+      document.getElementById('pTglKeluar').value = pr.profile.tgl_keluar || '';
+      document.getElementById('pPenanggungRT').value = pr.profile.penanggung_rt || 'PEMILIK';
+      document.getElementById('pPenanggungHipam').value = pr.profile.penanggung_hipam || 'PEMILIK';
+      toggleTglKeluar();
+
       const sKtp = document.getElementById('statusKtp');
       const sKk = document.getElementById('statusKk');
       sKtp.textContent = pr.profile.has_ktp ? 'Sudah Ada' : 'Wajib Upload';
@@ -188,12 +266,19 @@ async function showDashboard() {
       sKk.className = `badge ms-1 ${pr.profile.has_kk ? 'bg-success' : 'bg-danger'}`;
     }
 
+    // Jika kontrak expired, paksa tampilkan banner + arahkan ke tab Data
+    const isExp = Boolean(session.forceUpdatePenghuni);
+    document.getElementById('bannerKontrakExpired').classList.toggle('hidden', !isExp);
+    document.getElementById('boxModePenghuni').classList.toggle('hidden', !isExp);
+    if (isExp) {
+      switchTab('tabProfil', document.getElementById('navProfil'));
+    }
+
     const myTrxList = res.myTrx || [];
     const myUpd = (res.myTiket || []).filter(k => k.Jenis === 'UPDATE_DATA');
     const myLap = (res.myTiket || []).filter(k => k.Jenis !== 'UPDATE_DATA');
     window.myTiketCache = myLap.slice().reverse();
 
-    // Update Badge Counter untuk Warga
     setBadge('cntMyTrx', myTrxList.length, false);
     setBadge('cntMyUpd', myUpd.length, false);
     setBadge('cntMyTiket', myLap.length, false);
@@ -202,7 +287,6 @@ async function showDashboard() {
     setBadge('badgeNavData', myUpd.filter(k => k.Status === 'PENDING_SEKRETARIS').length, true);
     setBadge('badgeNavLapor', myLap.filter(k => !['SELESAI', 'DIBATALKAN', 'REJECTED'].includes(k.Status)).length, true);
 
-    // 1. Status Pembayaran Warga
     const trxEl = document.getElementById('myTrxList');
     if (trxEl) {
       trxEl.innerHTML = myTrxList.length ? myTrxList.slice().reverse().map(t => `
@@ -219,7 +303,6 @@ async function showDashboard() {
       `).join('') : '<div class="text-muted">Belum ada riwayat pembayaran.</div>';
     }
 
-    // 2. Status Pengajuan Edit Data Blok
     const updEl = document.getElementById('myUpdateList');
     if (updEl) {
       updEl.innerHTML = myUpd.length ? myUpd.slice().reverse().map(k => `
@@ -233,7 +316,6 @@ async function showDashboard() {
       `).join('') : '<div class="text-muted">Belum ada pengajuan perubahan data.</div>';
     }
 
-    // 3. Status Tiket Laporan / Surat Warga (+ Tombol Buka Preview)
     const lapEl = document.getElementById('myTiketList');
     if (lapEl) {
       lapEl.innerHTML = window.myTiketCache.length ? window.myTiketCache.map((k, idx) => `
@@ -251,7 +333,6 @@ async function showDashboard() {
     }
   }
 
-  // Render Riwayat Meter HIPAM
   const mListEl = document.getElementById('meterHistoryList');
   const meters = isWarga ? (res.myMeter || []) : (res.meterList || []);
   mListEl.innerHTML = meters.length ? meters.slice(-10).reverse().map(m => `
@@ -267,14 +348,12 @@ async function showDashboard() {
     </div>
   `).join('') : '<div class="text-muted">Belum ada data pencatatan meter.</div>';
 
-  // Admin Lists
   if (!isWarga) {
     const pendingTrx = res.pendingTrx || [];
     const uList = (res.tiketList || []).filter(k => k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS');
     const lapList = (res.tiketList || []).filter(k => k.Jenis !== 'UPDATE_DATA');
     const projectList = res.projectList || [];
 
-    // Update Badge Counter untuk Admin
     const cntTrx = pendingTrx.length;
     const cntUpd = uList.length;
     const cntTiket = lapList.filter(k => !['SELESAI', 'DIBATALKAN', 'REJECTED'].includes(k.Status)).length;
@@ -290,7 +369,6 @@ async function showDashboard() {
     if (div === 'SEKRETARIS' || isSuper) totalNotifAdmin += cntUpd;
     setBadge('badgeNavAdmin', totalNotifAdmin, true);
 
-    // 1. Bendahara: Pending Transaksi
     const pEl = document.getElementById('pendingList');
     pEl.innerHTML = pendingTrx.length ? pendingTrx.map(t => `
       <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -306,7 +384,6 @@ async function showDashboard() {
       </div>
     `).join('') : '<div class="text-muted">Tidak ada transaksi pending.</div>';
 
-    // 2. Sekretaris: Approval Update Data Warga (+ Link Cek KTP & KK)
     const uEl = document.getElementById('updateWargaList');
     uEl.innerHTML = uList.length ? uList.map(k => {
       let d = {};
@@ -314,7 +391,8 @@ async function showDashboard() {
       return `
         <div class="border rounded p-2 mb-2">
           <div class="fw-bold text-dark">${k.ID_Tiket} • Blok ${k.ID_Rumah} (${k.RT})</div>
-          <div class="text-muted mb-1">${d.nama || '-'} • ${d.no_hp || '-'} • ${d.status_hunian || '-'}</div>
+          <div class="text-muted mb-1">${d.nama || '-'} • ${d.no_hp || '-'} • ${d.status_hunian || '-'}${d.tgl_keluar ? ` (s/d ${d.tgl_keluar})` : ''}</div>
+          <div class="text-muted small mb-1">Penanggung RT: <strong>${d.penanggung_rt || 'PEMILIK'}</strong> • HIPAM: <strong>${d.penanggung_hipam || 'PEMILIK'}</strong></div>
           <div class="d-flex gap-1 mb-2">
             ${d.link_ktp ? `<a href="${d.link_ktp}" target="_blank" class="btn btn-sm btn-outline-primary py-0">Cek KTP</a>` : ''}
             ${d.link_kk ? `<a href="${d.link_kk}" target="_blank" class="btn btn-sm btn-outline-primary py-0">Cek KK</a>` : ''}
@@ -327,7 +405,6 @@ async function showDashboard() {
       `;
     }).join('') : '<div class="text-muted">Tidak ada pengajuan perubahan data.</div>';
 
-    // 3. Semua Admin: Laporan / Surat (dengan tombol Buka responsif)
     window.tiketAdminCache = lapList;
     document.getElementById('tiketAdminList').innerHTML = lapList.length ? lapList.map((k, idx) => `
       <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center gap-2">
@@ -351,24 +428,30 @@ async function showDashboard() {
       </div>
     `).join('') : '<div class="text-muted">Belum ada project aktif.</div>';
 
-    // Isi dropdown Pilih Project otomatis untuk form LKB & SPS
     document.querySelectorAll('.project-select').forEach(sel => {
       sel.innerHTML = '<option value="">-- Pilih Project --</option>' +
         projectList.map(pr => `<option value="${pr.ID_Project}">${pr.ID_Project} — ${pr.Nama_Project}</option>`).join('');
     });
 
-    // Datalist blok untuk HIPAM
     const dlAdmin = document.getElementById('blokOptionsAdmin');
     if (dlAdmin && !dlAdmin.innerHTML) {
       callApi({ action: 'getBlokList' }).then(r => {
-        if (r.ok && r.list) dlAdmin.innerHTML = r.list.map(b => `<option value="${b.id}">${b.id} (${b.rt})</option>`).join('');
+        if (r.ok && r.list) dlAdmin.innerHTML = r.list.map(b => `<option value="${b.id}">${b.id} (${b.rt}) — HIPAM: ${b.status_hipam}</option>`).join('');
       });
     }
   }
 }
 
+// ==========================================
+// SUBMIT HANDLERS
+// ==========================================
 async function handleSubmitBayar(e) {
   e.preventDefault();
+  const nominal = Number(document.getElementById('bNominal').value || 0);
+  const ket = document.getElementById('bKet').value.trim();
+  if (expectedNominalBayar > 0 && nominal !== expectedNominalBayar && !ket) {
+    return showAlert('Nominal kurang/lebih dari tagihan. Keterangan wajib diisi!', 'warning');
+  }
   const file = document.getElementById('bFoto').files[0];
   const foto_base64 = file ? await fileToCompressedBase64(file) : '';
   const res = await callApi({
@@ -377,9 +460,39 @@ async function handleSubmitBayar(e) {
     id_rumah: session.id_rumah || 'RW28',
     rt: session.rt || 'RW 28',
     jenis: document.getElementById('bJenis').value,
+    periode_tagihan: document.getElementById('bPeriode').value,
     metode: document.getElementById('bMetode').value,
-    nominal: document.getElementById('bNominal').value,
-    keterangan: document.getElementById('bKet').value,
+    nominal,
+    expected_nominal: expectedNominalBayar,
+    keterangan: ket,
+    foto_base64
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleSubmitBayarTunai(e) {
+  e.preventDefault();
+  const file = document.getElementById('btFoto').files[0];
+  if (!file) return showAlert('Foto bukti pembayaran tunai wajib di-upload!', 'warning');
+  const foto_base64 = await fileToCompressedBase64(file, 1000, 0.72);
+  const jenis = document.getElementById('btJenis').value;
+  const expected = jenis === 'IURAN_RT' ? 55000 : 0;
+  const nominal = Number(document.getElementById('btNominal').value || 0);
+  const ket = document.getElementById('btKet').value.trim();
+  if (expected > 0 && nominal !== expected && !ket) {
+    return showAlert('Nominal kurang/lebih dari tagihan. Keterangan wajib diisi!', 'warning');
+  }
+
+  const res = await callApi({
+    action: 'submitBayarTunai',
+    id_rumah: document.getElementById('btBlok').value.trim().toUpperCase(),
+    periode_tagihan: document.getElementById('btPeriode').value,
+    jenis,
+    nominal,
+    expected_nominal: expected,
+    keterangan: ket,
+    id_admin: session.id_admin,
     foto_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
@@ -403,6 +516,18 @@ async function handleSubmitPengeluaran(e) {
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) { e.target.reset(); showDashboard(); }
+}
+
+async function handleUpdateStatusHipam(e) {
+  e.preventDefault();
+  const res = await callApi({
+    action: 'updateStatusHipam',
+    id_rumah: document.getElementById('shBlok').value.trim().toUpperCase(),
+    status_hipam: document.getElementById('shStatus').value,
+    id_admin: session.id_admin
+  });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  if (res.ok) { e.target.reset(); }
 }
 
 async function handleSubmitProject(e) {
@@ -462,6 +587,12 @@ async function handleSubmitUpdateWarga(e) {
     return showAlert('Foto KK belum ada, wajib di-upload untuk menyimpan perubahan data.', 'warning');
   }
 
+  const status_hunian = document.getElementById('pStatus').value;
+  const tgl_keluar = document.getElementById('pTglKeluar').value;
+  if (status_hunian === 'KONTRAK' && !tgl_keluar) {
+    return showAlert('Estimasi tanggal selesai kontrak wajib diisi!', 'warning');
+  }
+
   const ktp_base64 = ktpFile ? await fileToCompressedBase64(ktpFile, 1280, 0.8) : '';
   const kk_base64  = kkFile ? await fileToCompressedBase64(kkFile, 1280, 0.8) : '';
 
@@ -469,15 +600,25 @@ async function handleSubmitUpdateWarga(e) {
     action: 'submitUpdateWarga',
     id_user: session.id_user,
     id_rumah: session.id_rumah,
+    mode_penghuni: document.getElementById('pModePenghuni')?.value || 'SAMA',
     nama: document.getElementById('pNama').value.trim(),
     no_hp: document.getElementById('pHp').value.trim(),
     tgl_lahir: document.getElementById('pDob').value,
-    status_hunian: document.getElementById('pStatus').value,
+    status_hunian,
+    tgl_keluar,
+    penanggung_rt: document.getElementById('pPenanggungRT').value,
+    penanggung_hipam: document.getElementById('pPenanggungHipam').value,
     ktp_base64,
     kk_base64
   });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
-  if (res.ok) showDashboard();
+  if (res.ok) {
+    if (session.forceUpdatePenghuni) {
+      session.forceUpdatePenghuni = false;
+      localStorage.setItem('gkt1_session', JSON.stringify(session));
+    }
+    showDashboard();
+  }
 }
 
 async function handleSubmitTiket(e) {
@@ -536,7 +677,6 @@ function closeMobileTiket() {
   document.getElementById('mobileTiketPage').classList.add('hidden');
 }
 
-// Preview Tiket untuk Warga (+ Tombol Batalkan)
 function bukaTiketWarga(idx) {
   const k = (window.myTiketCache || [])[idx];
   if (!k) return;
@@ -570,7 +710,6 @@ async function batalTiketWarga(id_tiket) {
   if (res.ok) showDashboard();
 }
 
-// Preview Tiket untuk Admin (+ Proses / Selesai / Reject beralasan)
 function bukaTiket(idx) {
   const k = (window.tiketAdminCache || [])[idx];
   if (!k) return;
