@@ -54,7 +54,7 @@
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 24px);
-      max-width: 440px;
+      max-width: 480px;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(20, 61, 43, 0.1);
@@ -77,13 +77,13 @@
       background: none;
       border: none;
       color: #6c757d;
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 600;
-      padding: 8px 6px;
+      padding: 8px 4px;
       border-radius: 16px;
       transition: all 0.2s ease;
     }
-    .bottom-nav .nav-link i { font-size: 1.2rem; line-height: 1; }
+    .bottom-nav .nav-link i { font-size: 1.15rem; line-height: 1; }
     .bottom-nav .nav-link.active {
       background: rgba(20, 61, 43, 0.1);
       color: var(--gk-green);
@@ -99,7 +99,7 @@
       color: var(--gk-green) !important;
     }
     .nav-badge {
-      position: absolute; top: 2px; right: 10px;
+      position: absolute; top: 2px; right: 8px;
       font-size: 0.62rem; font-weight: 700;
       padding: 2px 5px; border-radius: 999px;
       background: #dc3545; color: #fff;
@@ -228,9 +228,8 @@
         </button>
       </nav>
 
-      <!-- TAB 1: TRANSPARANSI KAS & CC (HANYA DI SINI KAS TAMPIL) -->
+      <!-- TAB 1: TRANSPARANSI KAS & CC -->
       <div id="tabTransparansi" class="tab-pane-custom">
-        <!-- Highlight Tagihan Warga Bulan Ini -->
         <div id="cardTagihanWarga" class="card p-3 mb-3 border-start border-4 border-warning hidden" style="background:#fffdf5;">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
@@ -244,7 +243,6 @@
           </div>
         </div>
 
-        <!-- Highlight Saldo Ngejreng (TOTAL, CASH, BANK) -->
         <div class="row g-2 mb-3">
           <div class="col-12">
             <div class="card p-3 text-white" style="background:linear-gradient(135deg, var(--gk-green), var(--gk-green-mid)); border-bottom:3px solid var(--gk-gold);">
@@ -266,7 +264,6 @@
           </div>
         </div>
 
-        <!-- Ringkasan Saldo CC + Tombol List Transaksi & Download Excel -->
         <div class="card p-3 mb-3">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-pie-chart-fill me-2"></i>Saldo Cost Center (CC-01 s/d CC-05)</h6>
@@ -278,7 +275,7 @@
         </div>
       </div>
 
-      <!-- TAB 2: BAYAR IURAN (3 MENU PILIHAN: IURAN RT / HIPAM / DONASI) -->
+      <!-- TAB 2: BAYAR IURAN -->
       <div id="tabBayar" class="tab-pane-custom hidden">
         <div class="card p-3 mb-3">
           <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-wallet2 me-2"></i>Pilih Jenis Pembayaran</h6>
@@ -301,7 +298,6 @@
             </div>
           </div>
 
-          <!-- Highlight Sisa Tagihan / Info Alokasi Bulan Depan -->
           <div id="bHighlightBox" class="alert alert-success py-2 px-3 mb-3">
             <div class="d-flex justify-content-between align-items-center">
               <span class="small fw-semibold" id="bHighlightLabel">Sisa Tagihan Iuran Bulanan:</span>
@@ -355,7 +351,6 @@
 
       <!-- TAB 3: EDIT DATA BLOK -->
       <div id="tabProfil" class="tab-pane-custom hidden">
-        <!-- Ringkasan Status Penghuni Saat Ini -->
         <div class="card p-3 mb-3 border-start border-4 border-success bg-white">
           <div class="small text-muted">Status Penghuni Saat Ini</div>
           <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap gap-2">
@@ -364,7 +359,6 @@
           </div>
         </div>
 
-        <!-- Banner Jika Kontrak Expired -->
         <div id="bannerKontrakExpired" class="alert alert-danger py-2 px-3 small mb-3 hidden">
           <i class="bi bi-exclamation-triangle-fill me-1"></i>
           <strong>Masa kontrak sudah berakhir!</strong> Silakan perbarui data penghuni sekarang (pilih perpanjang penghuni yang sama atau ganti penghuni baru).
@@ -495,10 +489,10 @@
         </div>
       </div>
 
-      <!-- TAB 5: PANEL ADMIN (RBAC KETAT SESUAI PENGATURAN_ADMIN) -->
+      <!-- TAB 5: PANEL ADMIN (RBAC & HERO NAVBAR DINAMIS) -->
       <div id="tabAdmin" class="tab-pane-custom hidden">
 
-        <!-- APPROVAL PEMBAYARAN (BENDAHARA, KETUA RT, HIPAM, SUPERADMIN) -->
+        <!-- APPROVAL PEMBAYARAN -->
         <div id="cardAdminKeuangan" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-check2-square me-2"></i>Approval Pembayaran
@@ -588,7 +582,13 @@
           </form>
         </div>
 
-        <!-- KHUSUS SEKRETARIS / KETUA RT / SUPERADMIN -->
+        <!-- MASTER TARIF (BENDAHARA & SUPERADMIN) -->
+        <div id="cardAdminTarif" class="card p-3 mb-3 hidden">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-tags me-2"></i>Master Tarif RT/RW</h6>
+          <div id="masterTarifList" class="small text-muted">Memuat tarif...</div>
+        </div>
+
+        <!-- APPROVAL DATA WARGA (SEKRETARIS, KETUA RT, SUPERADMIN) -->
         <div id="cardAdminSekretaris" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-person-check me-2"></i>Approval Perubahan Data Warga
@@ -597,7 +597,7 @@
           <div id="updateWargaList" class="small text-muted">Tidak ada pengajuan perubahan data.</div>
         </div>
 
-        <!-- KHUSUS HIPAM / SUPERADMIN -->
+        <!-- HIPAM (INPUT METERAN + STATUS + MASTER TARIF HIPAM) -->
         <div id="cardInputHipam" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-droplet-half me-2 text-info"></i>Input Meteran Air HIPAM</h6>
           <form onsubmit="handleInputMeteran(event)">
@@ -675,9 +675,13 @@
               <button type="submit" class="btn btn-outline-info btn-sm w-100 fw-semibold">Ubah</button>
             </div>
           </form>
+
+          <hr class="my-3">
+          <h6 class="fw-bold mb-2 small" style="color:var(--gk-green);"><i class="bi bi-tags me-1"></i>Master Tarif HIPAM</h6>
+          <div id="masterTarifHipamList" class="small text-muted">Memuat tarif HIPAM...</div>
         </div>
 
-        <!-- UNTUK SEMUA ADMIN: PROJECT & LAPORAN -->
+        <!-- LAPORAN WARGA -->
         <div id="cardAdminLaporan" class="card p-3 mb-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-ticket-detailed me-2"></i>Laporan Warga & Surat (Sesuai RT)
@@ -685,6 +689,8 @@
           </h6>
           <div id="tiketAdminList" class="small text-muted">Belum ada tiket masuk.</div>
         </div>
+
+        <!-- DAFTAR PROJECT -->
         <div id="cardAdminProject" class="card p-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-kanban me-2"></i>Daftar Project
@@ -807,28 +813,18 @@
     </div>
   </div>
 
-  <!-- MODAL PREVIEW TIKET (LAPTOP / DESKTOP) -->
-  <div class="modal fade" id="tiketModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+  <!-- MODAL PREVIEW IN-APP UNIVERSAL (KTP, KK, BUKTI BAYAR, TIKET, PROJECT) -->
+  <div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
       <div class="modal-content rounded-4 border-0">
         <div class="modal-header border-0" style="background:var(--gk-green);color:#fff;">
-          <h6 class="modal-title fw-bold" id="modalTiketTitle">Detail Tiket</h6>
+          <h6 class="modal-title fw-bold" id="previewModalTitle">Preview</h6>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
-        <div class="modal-body" id="modalTiketBody"></div>
+        <div class="modal-body" id="previewModalBody"></div>
+        <div class="modal-footer border-0" id="previewModalFooter"></div>
       </div>
     </div>
-  </div>
-
-  <!-- PAGE PREVIEW TIKET (HP FULL-SCREEN) -->
-  <div id="mobileTiketPage" class="hidden" style="position:fixed;inset:0;background:var(--gk-cream);z-index:2000;overflow-y:auto;">
-    <div class="hero-banner px-3 py-3 d-flex align-items-center gap-2 sticky-top">
-      <button class="btn btn-sm btn-outline-light" onclick="closeMobileTiket()">
-        <i class="bi bi-arrow-left"></i> Kembali
-      </button>
-      <div class="fw-bold small" id="mobileTiketTitle">Detail Tiket</div>
-    </div>
-    <div class="p-3" id="mobileTiketBody"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
