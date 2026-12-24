@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Grand Kencana T1 — RW 28</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; }
+    .brand-bar { background: linear-gradient(135deg, #1f3864, #2f5597); color: #fff; }
+    .card { border: none; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .nav-pills .nav-link.active { background-color: #1f3864; }
+    .cc-val { font-weight: 700; color: #1f3864; }
+    .hidden { display: none !important; }
+    .spinner-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.75);
+      display: flex; align-items: center; justify-content: center; z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="loader" class="spinner-overlay hidden">
+    <div class="text-center">
+      <div class="spinner-border text-primary" role="status"></div>
+      <div class="small mt-2 fw-semibold text-secondary">Memproses data...</div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <nav class="brand-bar py-3 px-3 shadow-sm">
+    <div class="container d-flex justify-content-between align-items-center">
+      <div>
+        <div class="fw-bold fs-5"><i class="bi bi-houses-fill me-2"></i>Grand Kencana T1</div>
+        <div class="small opacity-75">RW 28 (RT 20 • RT 21 • RT 22)</div>
+      </div>
+      <button id="btnLogout" class="btn btn-sm btn-outline-light hidden" onclick="logout()">
+        <i class="bi bi-box-arrow-right"></i> Keluar
+      </button>
+    </div>
+  </nav>
+
+  <div class="container py-4" style="max-width: 900px;">
+
+    <!-- Alert Box -->
+    <div id="alertBox" class="alert hidden alert-dismissible fade show" role="alert">
+      <span id="alertMsg"></span>
+      <button type="button" class="btn-close" onclick="hideAlert()"></button>
+    </div>
+
+    <!-- ================= VIEW 1: LOGIN WARGA ================= -->
+    <div id="viewLoginWarga" class="card p-4 mx-auto" style="max-width: 440px;">
+      <h5 class="fw-bold text-center mb-1">Portal Warga RW 28</h5>
+      <p class="text-muted small text-center mb-4">Cek tagihan, bayar iuran, lapor keluhan & transparansi kas</p>
+      <form onsubmit="handleLoginWarga(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Blok Rumah</label>
+          <input list="blokOptions" id="wBlok" class="form-control" placeholder="Contoh: B-01" required />
+          <datalist id="blokOptions"></datalist>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Tanggal Lahir</label>
+          <input type="date" id="wDob" class="form-control" />
+          <div class="form-text">Kosongkan jika data tanggal lahir belum terdaftar.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Nomor HP / WhatsApp</label>
+          <input type="tel" id="wHp" class="form-control" placeholder="08xxxxxxxxxx" required />
+          <div class="form-text">Untuk log komunikasi & notifikasi pengurus (tanpa OTP).</div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold" style="background:#1f3864;border:none;">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
+        </button>
+      </form>
+    </div>
+
+    <!-- ================= VIEW 2: LOGIN ADMIN (Via ?k=...) ================= -->
+    <div id="viewLoginAdmin" class="card p-4 mx-auto hidden" style="max-width: 440px;">
+      <div class="text-center mb-3">
+        <span class="badge bg-warning text-dark"><i class="bi bi-shield-lock-fill me-1"></i>Akses Pengurus / Admin</span>
+      </div>
+      <h5 class="fw-bold text-center mb-4">Login Pengurus RW 28</h5>
+      <form onsubmit="handleLoginAdmin(event)">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username</label>
+          <input type="text" id="aUser" class="form-control" placeholder="misal: ketua_rt20" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">PIN</label>
+          <input type="password" id="aPin" class="form-control" placeholder="******" required />
+        </div>
+        <button type="submit" class="btn btn-dark w-100 fw-semibold">
+          <i class="bi bi-unlock-fill me-1"></i> Masuk Panel Pengurus
+        </button>
+      </form>
+    </div>
+
+    <!-- ================= VIEW 3: DASHBOARD ================= -->
+    <div id="viewDashboard" class="hidden">
+      <div class="card p-3 mb-3 bg-white">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <div class="fw-bold" id="userLabel">-</div>
+            <div class="small text-muted" id="userSub">-</div>
+          </div>
+          <span class="badge rounded-pill text-bg-primary px-3 py-2" id="userBadge">-</span>
+        </div>
+      </div>
+
+      <!-- Ringkasan Posisi Kas Fisik -->
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="card p-3">
+            <div class="small text-muted"><i class="bi bi-cash-stack me-1 text-success"></i>Kas Tunai (CASH)</div>
+            <div class="fs-6 fw-bold text-success mt-1" id="kasCash">Rp 0</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="card p-3">
+            <div class="small text-muted"><i class="bi bi-bank me-1 text-primary"></i>Saldo Bank (TRANSFER)</div>
+            <div class="fs-6 fw-bold text-primary mt-1" id="kasBank">Rp 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <ul class="nav nav-pills nav-fill mb-3 gap-1" id="mainTabs">
+        <li class="nav-item"><button class="nav-link active" onclick="switchTab('tabTransparansi', this)">Kas & CC</button></li>
+        <li class="nav-item" id="navBayar"><button class="nav-link" onclick="switchTab('tabBayar', this)">Bayar / Upload</button></li>
+        <li class="nav-item" id="navLapor"><button class="nav-link" onclick="switchTab('tabLapor', this)">Lapor & Surat</button></li>
+        <li class="nav-item hidden" id="navAdmin"><button class="nav-link" onclick="switchTab('tabAdmin', this)">Panel Pengurus</button></li>
+      </ul>
+
+      <!-- TAB 1: TRANSPARANSI KAS & CC -->
+      <div id="tabTransparansi" class="tab-pane-custom">
+        <div class="card p-3 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2"></i>Saldo Cost Center (CC-01 s/d CC-05)</h6>
+          <div id="ccList" class="row g-2"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BAYAR IURAN & UPLOAD KTP/KK -->
+      <div id="tabBayar" class="tab-pane-custom hidden">
+        <div class="card p-3 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-wallet2 me-2"></i>Konfirmasi Pembayaran</h6>
+          <form onsubmit="handleSubmitBayar(event)">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Jenis</label>
+                <select id="bJenis" class="form-select">
+                  <option value="IURAN_RT">Iuran RT (Rp 55.000)</option>
+                  <option value="HIPAM">Tagihan Air HIPAM</option>
+                  <option value="DONASI">Donasi / Sumbangan</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Metode</label>
+                <select id="bMetode" class="form-select">
+                  <option value="TRANSFER">Transfer Bank</option>
+                  <option value="CASH">Tunai (Cash)</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Nominal (Rp)</label>
+              <input type="number" id="bNominal" class="form-control" value="55000" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Keterangan</label>
+              <input type="text" id="bKet" class="form-control" placeholder="Misal: Iuran Desember 2026" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Foto Bukti Transfer / Kwitansi</label>
+              <input type="file" id="bFoto" accept="image/*" class="form-control" required />
+            </div>
+            <button type="submit" class="btn btn-primary w-100" style="background:#1f3864;border:none;">Kirim Bukti Pembayaran</button>
+          </form>
+        </div>
+
+        <div class="card p-3">
+          <h6 class="fw-bold mb-2"><i class="bi bi-person-vcard me-2"></i>Upload KTP / KK (Arsip Permanen)</h6>
+          <p class="small text-muted mb-2">Disimpan di folder privat permanen, tidak kena retensi 5 tahun.</p>
+          <div class="row g-2">
+            <div class="col-5">
+              <select id="dJenis" class="form-select">
+                <option value="KTP">KTP</option>
+                <option value="KK">Kartu Keluarga (KK)</option>
+              </select>
+            </div>
+            <div class="col-7">
+              <input type="file" id="dFoto" accept="image/*" class="form-control" />
+            </div>
+          </div>
+          <button onclick="handleUploadDok()" class="btn btn-outline-primary btn-sm mt-2 w-100">Upload Dokumen Permanen</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: LAPOR & SURAT -->
+      <div id="tabLapor" class="tab-pane-custom hidden">
+        <div class="card p-3 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-megaphone-fill me-2"></i>Buat Laporan / Ajukan Surat</h6>
+          <form onsubmit="handleSubmitTiket(event)">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Jenis</label>
+              <select id="tJenis" class="form-select">
+                <option value="KELUHAN">Laporan / Keluhan Fasum</option>
+                <option value="SURAT">Pengajuan Surat Pengantar RT</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Judul / Keperluan</label>
+              <input type="text" id="tJudul" class="form-control" placeholder="Misal: Lampu jalan Blok B mati / Surat Domisili" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Deskripsi Lengkap</label>
+              <textarea id="tDesk" rows="3" class="form-control" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary w-100" style="background:#1f3864;border:none;">Kirim Tiket</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB 4: PANEL PENGURUS / ADMIN -->
+      <div id="tabAdmin" class="tab-pane-custom hidden">
+        <div class="card p-3 mb-3">
+          <h6 class="fw-bold mb-2"><i class="bi bi-check2-square me-2"></i>Verifikasi Pembayaran Pending</h6>
+          <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
+        </div>
+        <div class="card p-3">
+          <h6 class="fw-bold mb-2"><i class="bi bi-ticket-detailed me-2"></i>Daftar Tiket Laporan & Surat</h6>
+          <div id="tiketAdminList" class="small text-muted">Belum ada tiket masuk.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
