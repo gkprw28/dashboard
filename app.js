@@ -286,10 +286,11 @@ function hitungEstimasiHipam() {
 // Submit Input Meteran HIPAM ke Code.gs
 async function handleInputMeteran(e) {
   e.preventDefault();
-  const blok = document.getElementById('mBlok').value.trim().toUpperCase();
-  const file = document.getElementById('mFoto').files[0];
-  const foto_base64 = file ? await fileToCompressedBase64(file, 1000, 0.72) : '';
+  if (!hipamFotoBase64) {
+    return showAlert('Wajib ambil foto meteran langsung menggunakan kamera!', 'warning');
+  }
 
+  const blok = document.getElementById('mBlok').value.trim().toUpperCase();
   const res = await callApi({
     action: 'inputMeteran',
     id_rumah: blok,
@@ -297,14 +298,78 @@ async function handleInputMeteran(e) {
     meter_awal: document.getElementById('mAwal').value,
     meter_akhir: document.getElementById('mAkhir').value,
     kondisi: document.getElementById('mKondisi').value,
-    foto_base64,
+    foto_base64: hipamFotoBase64,
     id_admin: session.id_admin || 'HPM-01'
   });
 
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) {
     e.target.reset();
+    hipamFotoBase64 = '';
+    document.getElementById('mCanvas').classList.add('hidden');
+    document.getElementById('mCamPlaceholder').classList.remove('hidden');
+    document.getElementById('btnBukaKamera').classList.remove('hidden');
+    document.getElementById('btnUlangFoto').classList.add('hidden');
     hitungEstimasiHipam();
     showDashboard();
   }
+}
+
+let hipamStream = null;
+let hipamFotoBase64 = '';
+
+async function bukaKameraHipam() {
+  const video = document.getElementById('mVideo');
+  const canvas = document.getElementById('mCanvas');
+  const placeholder = document.getElementById('mCamPlaceholder');
+  const btnBuka = document.getElementById('btnBukaKamera');
+  const btnJepret = document.getElementById('btnJepret');
+  const btnUlang = document.getElementById('btnUlangFoto');
+
+  hipamFotoBase64 = '';
+  if (hipamStream) hipamStream.getTracks().forEach(t => t.stop());
+
+  try {
+    // Memaksa kamera belakang HP
+    hipamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    video.srcObject = hipamStream;
+    video.classList.remove('hidden');
+    canvas.classList.add('hidden');
+    placeholder.classList.add('hidden');
+    btnBuka.classList.add('hidden');
+    btnJepret.classList.remove('hidden');
+    btnUlang.classList.add('hidden');
+  } catch (err) {
+    showAlert('Gagal membuka kamera. Pastikan izin kamera di browser sudah diizinkan.', 'danger');
+  }
+}
+
+function jepretFotoHipam() {
+  const video = document.getElementById('mVideo');
+  const canvas = document.getElementById('mCanvas');
+  const btnJepret = document.getElementById('btnJepret');
+  const btnUlang = document.getElementById('btnUlangFoto');
+
+  const maxWidth = 1000;
+  const scale = Math.min(1, maxWidth / (video.videoWidth || 1000));
+  canvas.width = (video.videoWidth || 640) * scale;
+  canvas.height = (video.videoHeight || 480) * scale;
+
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  hipamFotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+
+  // Matikan kamera setelah jepret biar hemat baterai
+  if (hipamStream) {
+    hipamStream.getTracks().forEach(t => t.stop());
+    hipamStream = null;
+  }
+
+  video.classList.add('hidden');
+  canvas.classList.remove('hidden');
+  btnJepret.classList.add('hidden');
+  btnUlang.classList.remove('hidden');
 }
