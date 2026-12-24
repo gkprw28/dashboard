@@ -232,6 +232,49 @@
           <h6 class="fw-bold mb-2"><i class="bi bi-ticket-detailed me-2"></i>Daftar Tiket Laporan & Surat</h6>
           <div id="tiketAdminList" class="small text-muted">Belum ada tiket masuk.</div>
         </div>
+        <!-- CARD INPUT METERAN HIPAM (Khusus Pengurus / Petugas HIPAM) -->
+<div class="card p-3 mb-3">
+  <h6 class="fw-bold mb-3"><i class="bi bi-droplet-half me-2 text-info"></i>Input Meteran Air HIPAM</h6>
+  <form onsubmit="handleInputMeteran(event)">
+    <div class="row g-2 mb-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Blok Rumah</label>
+        <input list="blokOptionsAdmin" id="mBlok" class="form-control" placeholder="Contoh: B-01" required />
+        <datalist id="blokOptionsAdmin"></datalist>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Kondisi Meter</label>
+        <select id="mKondisi" class="form-select">
+          <option value="NORMAL">Normal</option>
+          <option value="BURAM">Kaca Buram / Kotor</option>
+          <option value="MACET">Meter Macet</option>
+          <option value="TERKUNCI">Rumah Terkunci</option>
+        </select>
+      </div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Meter Awal (m³)</label>
+        <input type="number" id="mAwal" class="form-control" min="0" oninput="hitungEstimasiHipam()" required />
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold">Meter Akhir (m³)</label>
+        <input type="number" id="mAkhir" class="form-control" min="0" oninput="hitungEstimasiHipam()" required />
+      </div>
+    </div>
+    <div class="alert alert-light border py-2 px-3 small mb-2 d-flex justify-content-between">
+      <span>Estimasi: <strong id="mEstPakai">0 m³</strong></span>
+      <span>Tagihan: <strong id="mEstTagihan" class="text-primary">Rp 5.000</strong></span>
+    </div>
+    <div class="mb-3">
+      <label class="form-label small fw-semibold">Foto Meteran Air</label>
+      <input type="file" id="mFoto" accept="image/*" capture="environment" class="form-control" required />
+    </div>
+    <button type="submit" class="btn btn-info text-white w-100 fw-semibold">
+      <i class="bi bi-save me-1"></i> Simpan Meteran HIPAM
+    </button>
+  </form>
+</div>
       </div>
 
     </div>
