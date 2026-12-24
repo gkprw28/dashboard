@@ -271,9 +271,27 @@
       <span>Tagihan: <strong id="mEstTagihan" class="text-primary">Rp 5.000</strong></span>
     </div>
     <div class="mb-3">
-      <label class="form-label small fw-semibold">Foto Meteran Air</label>
-      <input type="file" id="mFoto" accept="image/*" capture="environment" class="form-control" required />
+  <label class="form-label small fw-semibold">Foto Meteran Air (Wajib Kamera Langsung)</label>
+  <div class="border rounded-3 p-2 bg-dark text-center position-relative">
+    <video id="mVideo" autoplay playsinline class="w-100 rounded hidden" style="max-height:260px;object-fit:cover;"></video>
+    <canvas id="mCanvas" class="w-100 rounded hidden" style="max-height:260px;object-fit:cover;"></canvas>
+    <div id="mCamPlaceholder" class="py-4 text-white-50 small">
+      <i class="bi bi-camera-fill fs-3 d-block mb-1"></i>
+      Kamera belum aktif
     </div>
+  </div>
+  <div class="d-flex gap-2 mt-2">
+    <button type="button" id="btnBukaKamera" class="btn btn-outline-info btn-sm flex-fill" onclick="bukaKameraHipam()">
+      <i class="bi bi-camera-video me-1"></i> Buka Kamera
+    </button>
+    <button type="button" id="btnJepret" class="btn btn-warning btn-sm flex-fill hidden" onclick="jepretFotoHipam()">
+      <i class="bi bi-camera me-1"></i> Ambil Foto
+    </button>
+    <button type="button" id="btnUlangFoto" class="btn btn-outline-secondary btn-sm flex-fill hidden" onclick="bukaKameraHipam()">
+      <i class="bi bi-arrow-repeat me-1"></i> Foto Ulang
+    </button>
+  </div>
+</div>
     <button type="submit" class="btn btn-info text-white w-100 fw-semibold">
       <i class="bi bi-save me-1"></i> Simpan Meteran HIPAM
     </button>
