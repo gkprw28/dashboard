@@ -158,7 +158,7 @@
         <div class="mb-3">
           <label class="form-label small fw-semibold">Tanggal Lahir</label>
           <input type="date" id="wDob" class="form-control" required />
-          <div class="form-text">Saat login pertama, tanggal lahir akan disimpan sebagai kunci akses berikutnya.</div>
+          <div class="form-text">Jika kontrak sudah berakhir, bisa login pakai tgl lahir pemilik atau penghuni terakhir.</div>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Nomor HP / WhatsApp</label>
@@ -256,20 +256,33 @@
         </div>
       </div>
 
-      <!-- TAB 2: BAYAR IURAN -->
+      <!-- TAB 2: BAYAR IURAN (CARA 1: SELF SERVICE + KUNCI BULAN + KURANG/LEBIH BAYAR) -->
       <div id="tabBayar" class="tab-pane-custom hidden">
         <div class="card p-3 mb-3">
-          <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-wallet2 me-2"></i>Konfirmasi Pembayaran</h6>
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-wallet2 me-2"></i>Konfirmasi Pembayaran</h6>
+
+          <!-- Highlight Total Tagihan -->
+          <div class="alert alert-success py-2 px-3 mb-3 d-flex justify-content-between align-items-center">
+            <span class="small fw-semibold"><i class="bi bi-receipt-cutoff me-1"></i>Total Tagihan Dipilih:</span>
+            <strong class="fs-6" id="bHighlightTagihan">Rp 55.000</strong>
+          </div>
+
           <form onsubmit="handleSubmitBayar(event)">
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label small fw-semibold">Jenis</label>
-                <select id="bJenis" class="form-select">
+                <select id="bJenis" class="form-select" onchange="updateTagihanBayar()">
                   <option value="IURAN_RT">Iuran RT (Rp 55.000)</option>
                   <option value="HIPAM">Tagihan Air HIPAM</option>
                   <option value="DONASI">Donasi / Sumbangan</option>
                 </select>
               </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Bulan Tagihan (Terkunci)</label>
+                <input type="month" id="bPeriode" class="form-control" required />
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label small fw-semibold">Metode</label>
                 <select id="bMetode" class="form-select">
@@ -277,18 +290,23 @@
                   <option value="CASH">Tunai (Cash)</option>
                 </select>
               </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Nominal Bayar (Rp)</label>
+                <input type="number" id="bNominal" class="form-control" value="55000" oninput="cekSelisihBayar()" required />
+              </div>
             </div>
+
+            <!-- Alert Otomatis Jika Kurang / Lebih Bayar -->
+            <div id="bSelisihInfo" class="alert alert-warning py-1 px-2 small mb-2 hidden"></div>
+
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Nominal (Rp)</label>
-              <input type="number" id="bNominal" class="form-control" value="55000" required />
-            </div>
-            <div class="mb-2">
-              <label class="form-label small fw-semibold">Keterangan</label>
-              <input type="text" id="bKet" class="form-control" placeholder="Misal: Iuran Desember 2026" required />
+              <label class="form-label small fw-semibold">Keterangan <span id="bKetWajib" class="text-danger hidden">(Wajib karena kurang/lebih bayar)</span></label>
+              <input type="text" id="bKet" class="form-control" placeholder="Misal: Iuran Desember 2026 / Kurang Rp 5.000" />
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">Foto Bukti Transfer / Kwitansi</label>
               <input type="file" id="bFoto" accept="image/*" class="form-control" required />
+              <div class="form-text">Jika nunggak, pilih bulan tagihan yang dibayar agar nama file bukti transfer sesuai.</div>
             </div>
             <button type="submit" class="btn btn-gk w-100 fw-semibold">Kirim Bukti Pembayaran</button>
           </form>
@@ -303,8 +321,14 @@
         </div>
       </div>
 
-      <!-- TAB 3: EDIT DATA BLOK (KHUSUS WARGA, WAJIB KTP/KK -> APPROVAL SEKRETARIS) -->
+      <!-- TAB 3: EDIT DATA BLOK (WAJIB KTP/KK + KONTRAK EXPIRED + PENANGGUNG RT/HIPAM) -->
       <div id="tabProfil" class="tab-pane-custom hidden">
+        <!-- Banner Jika Kontrak Expired -->
+        <div id="bannerKontrakExpired" class="alert alert-danger py-2 px-3 small mb-3 hidden">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Masa kontrak sudah berakhir!</strong> Silakan perbarui data penghuni sekarang (pilih perpanjang penghuni yang sama atau ganti penghuni baru).
+        </div>
+
         <div class="card p-3 mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="fw-bold mb-0" style="color:var(--gk-green);"><i class="bi bi-pencil-square me-2"></i>Update Data Penghuni Blok</h6>
@@ -312,6 +336,15 @@
           </div>
           <p class="small text-muted mb-3">Perubahan hanya berlaku untuk blok Anda dan akan masuk ke <strong>approval Sekretaris</strong>.</p>
           <form onsubmit="handleSubmitUpdateWarga(event)">
+            <!-- Pilihan Sama / Baru (Tampil jelas saat kontrak expired) -->
+            <div id="boxModePenghuni" class="mb-3 p-2 border rounded-3 bg-light hidden">
+              <label class="form-label small fw-bold mb-1">Status Penghuni Saat Ini:</label>
+              <select id="pModePenghuni" class="form-select form-select-sm" onchange="toggleModePenghuni()">
+                <option value="SAMA">Sama dengan penghuni sebelumnya (Perpanjang)</option>
+                <option value="BARU">Penghuni baru (Ganti data penghuni)</option>
+              </select>
+            </div>
+
             <div class="mb-2">
               <label class="form-label small fw-semibold">Nama Lengkap Kepala Keluarga</label>
               <input type="text" id="pNama" class="form-control" required />
@@ -322,17 +355,39 @@
                 <input type="tel" id="pHp" class="form-control" required />
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Tanggal Lahir</label>
+                <label class="form-label small fw-semibold">Tanggal Lahir Penghuni</label>
                 <input type="date" id="pDob" class="form-control" required />
               </div>
             </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Status Hunian</label>
-              <select id="pStatus" class="form-select">
-                <option value="PEMILIK">Pemilik (Menempati)</option>
-                <option value="KONTRAK">Kontrak / Sewa</option>
-                <option value="KOSONG">Rumah Kosong / Singgah</option>
-              </select>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Status Hunian</label>
+                <select id="pStatus" class="form-select" onchange="toggleTglKeluar()">
+                  <option value="PEMILIK">Pemilik (Menempati)</option>
+                  <option value="KONTRAK">Kontrak / Sewa</option>
+                  <option value="KOSONG">Rumah Kosong / Singgah</option>
+                </select>
+              </div>
+              <div class="col-6" id="wrapTglKeluar">
+                <label class="form-label small fw-semibold">Est. Selesai Kontrak</label>
+                <input type="date" id="pTglKeluar" class="form-control" />
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Penanggung Iuran RT</label>
+                <select id="pPenanggungRT" class="form-select">
+                  <option value="PEMILIK">Pemilik</option>
+                  <option value="PENGHUNI">Penghuni</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Penanggung HIPAM</label>
+                <select id="pPenanggungHipam" class="form-select">
+                  <option value="PEMILIK">Pemilik</option>
+                  <option value="PENGHUNI">Penghuni</option>
+                </select>
+              </div>
             </div>
             <div class="border rounded-3 p-3 bg-light mb-3">
               <div class="small fw-bold mb-2">Dokumen Wajib (Arsip Permanen Privat)</div>
@@ -413,6 +468,45 @@
           <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
 
           <hr class="my-3">
+          <!-- CARA 2: PEMBAYARAN TUNAI 1-KLIK OLEH BENDAHARA (WAJIB FOTO) -->
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-cash-stack me-2 text-success"></i>Terima Pembayaran Tunai (1-Klik Verifikasi)</h6>
+          <form onsubmit="handleSubmitBayarTunai(event)" class="mb-3">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Blok Rumah</label>
+                <input list="blokOptionsAdmin" id="btBlok" class="form-control form-control-sm" placeholder="Contoh: B-01" required />
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Bulan Tagihan</label>
+                <input type="month" id="btPeriode" class="form-control form-control-sm" required />
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Jenis</label>
+                <select id="btJenis" class="form-select form-select-sm">
+                  <option value="IURAN_RT">Iuran RT (Rp 55.000)</option>
+                  <option value="HIPAM">Tagihan Air HIPAM</option>
+                  <option value="DONASI">Donasi / Sumbangan</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Nominal (Rp)</label>
+                <input type="number" id="btNominal" class="form-control form-control-sm" value="55000" min="1" required />
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Keterangan (Wajib jika kurang/lebih)</label>
+              <input type="text" id="btKet" class="form-control form-control-sm" placeholder="Misal: Bayar tunai di rumah / kurang Rp 5.000" />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Foto Bukti / Kwitansi Tunai (Wajib)</label>
+              <input type="file" id="btFoto" accept="image/*" class="form-control form-control-sm" required />
+            </div>
+            <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">Terima & Langsung Approve (1-Klik)</button>
+          </form>
+
+          <hr class="my-3">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);"><i class="bi bi-cash-coin me-2 text-danger"></i>Catat Pengeluaran Kas</h6>
           <form onsubmit="handleSubmitPengeluaran(event)">
             <div class="row g-2 mb-2">
@@ -465,7 +559,7 @@
           <div id="updateWargaList" class="small text-muted">Tidak ada pengajuan perubahan data.</div>
         </div>
 
-        <!-- KHUSUS HIPAM / SUPERADMIN (KAMERA LANGSUNG) -->
+        <!-- KHUSUS HIPAM / SUPERADMIN (KAMERA LANGSUNG + STATUS_HIPAM) -->
         <div id="cardInputHipam" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-3" style="color:var(--gk-green);"><i class="bi bi-droplet-half me-2 text-info"></i>Input Meteran Air HIPAM (Khusus ID HIPAM)</h6>
           <form onsubmit="handleInputMeteran(event)">
@@ -521,6 +615,27 @@
               </div>
             </div>
             <button type="submit" class="btn btn-info text-white w-100 fw-semibold">Simpan Meteran HIPAM</button>
+          </form>
+
+          <hr class="my-3">
+          <h6 class="fw-bold mb-2 small" style="color:var(--gk-green);"><i class="bi bi-toggles me-1"></i>Atur Status HIPAM per Blok</h6>
+          <form onsubmit="handleUpdateStatusHipam(event)" class="row g-2 align-items-end">
+            <div class="col-5">
+              <label class="form-label small mb-1">Blok</label>
+              <input list="blokOptionsAdmin" id="shBlok" class="form-control form-control-sm" placeholder="B-01" required />
+            </div>
+            <div class="col-4">
+              <label class="form-label small mb-1">Status</label>
+              <select id="shStatus" class="form-select form-select-sm">
+                <option value="AKTIF">AKTIF</option>
+                <option value="NONAKTIF">NONAKTIF</option>
+                <option value="SEGEL/PUTUS">SEGEL/PUTUS</option>
+                <option value="BEBAS_TAGIHAN">BEBAS TAGIHAN</option>
+              </select>
+            </div>
+            <div class="col-3">
+              <button type="submit" class="btn btn-outline-info btn-sm w-100 fw-semibold">Ubah</button>
+            </div>
           </form>
         </div>
 
