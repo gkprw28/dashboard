@@ -6,6 +6,7 @@ let myProfileCache = { has_ktp: false, has_kk: false };
 let hipamStream = null;
 let hipamFotoBase64 = '';
 window.tiketAdminCache = [];
+window.myTiketCache = [];
 
 window.addEventListener('DOMContentLoaded', () => {
   const k = new URLSearchParams(window.location.search).get('k');
@@ -43,6 +44,13 @@ function showAlert(msg, type = 'success') {
   document.getElementById('alertMsg').textContent = msg;
   box.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setBadge(id, count, hideIfZero = true) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = count;
+  if (hideIfZero) el.classList.toggle('hidden', count <= 0);
 }
 
 function fileToCompressedBase64(file, maxWidth = 1000, quality = 0.72) {
@@ -180,10 +188,24 @@ async function showDashboard() {
       sKk.className = `badge ms-1 ${pr.profile.has_kk ? 'bg-success' : 'bg-danger'}`;
     }
 
+    const myTrxList = res.myTrx || [];
+    const myUpd = (res.myTiket || []).filter(k => k.Jenis === 'UPDATE_DATA');
+    const myLap = (res.myTiket || []).filter(k => k.Jenis !== 'UPDATE_DATA');
+    window.myTiketCache = myLap.slice().reverse();
+
+    // Update Badge Counter untuk Warga
+    setBadge('cntMyTrx', myTrxList.length, false);
+    setBadge('cntMyUpd', myUpd.length, false);
+    setBadge('cntMyTiket', myLap.length, false);
+
+    setBadge('badgeNavBayar', myTrxList.filter(t => t.Status_Verif === 'PENDING').length, true);
+    setBadge('badgeNavData', myUpd.filter(k => k.Status === 'PENDING_SEKRETARIS').length, true);
+    setBadge('badgeNavLapor', myLap.filter(k => !['SELESAI', 'DIBATALKAN', 'REJECTED'].includes(k.Status)).length, true);
+
     // 1. Status Pembayaran Warga
     const trxEl = document.getElementById('myTrxList');
     if (trxEl) {
-      trxEl.innerHTML = (res.myTrx || []).length ? res.myTrx.slice().reverse().map(t => `
+      trxEl.innerHTML = myTrxList.length ? myTrxList.slice().reverse().map(t => `
         <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
           <div>
             <div class="fw-bold text-dark">${t.Mode_Ref} — ${rupiah(t.Nominal_Rp)}</div>
@@ -198,7 +220,6 @@ async function showDashboard() {
     }
 
     // 2. Status Pengajuan Edit Data Blok
-    const myUpd = (res.myTiket || []).filter(k => k.Jenis === 'UPDATE_DATA');
     const updEl = document.getElementById('myUpdateList');
     if (updEl) {
       updEl.innerHTML = myUpd.length ? myUpd.slice().reverse().map(k => `
@@ -212,18 +233,19 @@ async function showDashboard() {
       `).join('') : '<div class="text-muted">Belum ada pengajuan perubahan data.</div>';
     }
 
-    // 3. Status Tiket Laporan / Surat Warga
-    const myLap = (res.myTiket || []).filter(k => k.Jenis !== 'UPDATE_DATA');
+    // 3. Status Tiket Laporan / Surat Warga (+ Tombol Buka Preview)
     const lapEl = document.getElementById('myTiketList');
     if (lapEl) {
-      lapEl.innerHTML = myLap.length ? myLap.slice().reverse().map(k => `
-        <div class="border rounded p-2 mb-2">
-          <div class="d-flex justify-content-between">
-            <span class="fw-bold text-dark">${k.ID_Tiket} • ${k.Jenis}</span>
-            <span class="badge bg-info text-dark">${k.Status}</span>
+      lapEl.innerHTML = window.myTiketCache.length ? window.myTiketCache.map((k, idx) => `
+        <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-bold text-dark">${k.ID_Tiket} • ${k.Jenis} <span class="badge bg-info text-dark ms-1">${k.Status}</span></div>
+            <div>${k.Judul_Keperluan}</div>
+            ${k.Catatan_Pengurus ? `<div class="text-muted small mt-1">Catatan: ${k.Catatan_Pengurus}</div>` : ''}
           </div>
-          <div>${k.Judul_Keperluan}</div>
-          ${k.Catatan_Pengurus ? `<div class="text-muted mt-1">Catatan: ${k.Catatan_Pengurus}</div>` : ''}
+          <button class="btn btn-sm btn-outline-success" onclick="bukaTiketWarga(${idx})">
+            <i class="bi bi-eye"></i> Buka
+          </button>
         </div>
       `).join('') : '<div class="text-muted">Belum ada tiket yang diajukan.</div>';
     }
@@ -247,9 +269,30 @@ async function showDashboard() {
 
   // Admin Lists
   if (!isWarga) {
+    const pendingTrx = res.pendingTrx || [];
+    const uList = (res.tiketList || []).filter(k => k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS');
+    const lapList = (res.tiketList || []).filter(k => k.Jenis !== 'UPDATE_DATA');
+    const projectList = res.projectList || [];
+
+    // Update Badge Counter untuk Admin
+    const cntTrx = pendingTrx.length;
+    const cntUpd = uList.length;
+    const cntTiket = lapList.filter(k => !['SELESAI', 'DIBATALKAN', 'REJECTED'].includes(k.Status)).length;
+    const cntProj = projectList.length;
+
+    setBadge('cntAdminTrx', cntTrx, false);
+    setBadge('cntAdminUpd', cntUpd, false);
+    setBadge('cntAdminTiket', cntTiket, false);
+    setBadge('cntAdminProject', cntProj, false);
+
+    let totalNotifAdmin = cntTiket;
+    if (div === 'BENDAHARA' || isSuper) totalNotifAdmin += cntTrx;
+    if (div === 'SEKRETARIS' || isSuper) totalNotifAdmin += cntUpd;
+    setBadge('badgeNavAdmin', totalNotifAdmin, true);
+
     // 1. Bendahara: Pending Transaksi
     const pEl = document.getElementById('pendingList');
-    pEl.innerHTML = (res.pendingTrx || []).length ? res.pendingTrx.map(t => `
+    pEl.innerHTML = pendingTrx.length ? pendingTrx.map(t => `
       <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <div class="fw-bold text-dark">${t.ID_Rumah_Ref} — ${rupiah(t.Nominal_Rp)}</div>
@@ -264,7 +307,6 @@ async function showDashboard() {
     `).join('') : '<div class="text-muted">Tidak ada transaksi pending.</div>';
 
     // 2. Sekretaris: Approval Update Data Warga
-    const uList = (res.tiketList || []).filter(k => k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS');
     const uEl = document.getElementById('updateWargaList');
     uEl.innerHTML = uList.length ? uList.map(k => {
       let d = {};
@@ -282,7 +324,6 @@ async function showDashboard() {
     }).join('') : '<div class="text-muted">Tidak ada pengajuan perubahan data.</div>';
 
     // 3. Semua Admin: Laporan / Surat (dengan tombol Buka responsif)
-    const lapList = (res.tiketList || []).filter(k => k.Jenis !== 'UPDATE_DATA');
     window.tiketAdminCache = lapList;
     document.getElementById('tiketAdminList').innerHTML = lapList.length ? lapList.map((k, idx) => `
       <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center gap-2">
@@ -296,7 +337,7 @@ async function showDashboard() {
       </div>
     `).join('') : '<div class="text-muted">Belum ada tiket laporan/surat.</div>';
 
-    document.getElementById('projectAdminList').innerHTML = (res.projectList || []).length ? res.projectList.map(pr => `
+    document.getElementById('projectAdminList').innerHTML = projectList.length ? projectList.map(pr => `
       <div class="border rounded p-2 mb-2 d-flex justify-content-between">
         <div>
           <div class="fw-bold text-dark">${pr.Nama_Project}</div>
@@ -383,43 +424,35 @@ async function handleSubmitTiket(e) {
 }
 
 async function verif(id_transaksi, status) {
-  const res = await callApi({ action: 'verifTransaksi', id_transaksi, status });
+  let catatan = '';
+  if (status === 'REJECTED') {
+    catatan = prompt('Masukkan alasan penolakan pembayaran:');
+    if (!catatan || !catatan.trim()) return showAlert('Alasan penolakan wajib diisi.', 'warning');
+  }
+  const res = await callApi({ action: 'verifTransaksi', id_transaksi, status, catatan });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) showDashboard();
 }
 
 async function approveUpdate(id_tiket, status) {
-  const res = await callApi({ action: 'approveUpdateWarga', id_tiket, status, id_admin: session.id_admin });
+  let catatan = '';
+  if (status === 'REJECTED') {
+    catatan = prompt('Masukkan alasan penolakan perubahan data:');
+    if (!catatan || !catatan.trim()) return showAlert('Alasan penolakan wajib diisi.', 'warning');
+  }
+  const res = await callApi({ action: 'approveUpdateWarga', id_tiket, status, catatan, id_admin: session.id_admin });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   if (res.ok) showDashboard();
 }
 
-// Preview Tiket Responsif (HP = Full Page, Laptop = Modal Pop-up)
-function bukaTiket(idx) {
-  const k = (window.tiketAdminCache || [])[idx];
-  if (!k) return;
-
-  const html = `
-    <div class="mb-2 d-flex justify-content-between align-items-center">
-      <span class="badge bg-secondary">${k.ID_Tiket}</span>
-      <span class="badge bg-info text-dark">${k.Status}</span>
-    </div>
-    <h6 class="fw-bold mb-1">${k.Judul_Keperluan}</h6>
-    <div class="small text-muted mb-3">Pelapor: <strong>Blok ${k.ID_Rumah} (${k.RT})</strong> • ${k.Tanggal}</div>
-    <div class="p-3 bg-light rounded-3 mb-3 small" style="white-space:pre-wrap;">${k.Deskripsi}</div>
-    ${k.Link_PDF_Surat ? `<div class="mb-3"><a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-image me-1"></i>Lihat Foto Lampiran</a></div>` : ''}
-    <div class="d-flex gap-2">
-      <button class="btn btn-sm btn-warning flex-fill" onclick="ubahStatusTiket('${k.ID_Tiket}','PROSES')">Tandai Proses</button>
-      <button class="btn btn-sm btn-success flex-fill" onclick="ubahStatusTiket('${k.ID_Tiket}','SELESAI')">Tandai Selesai</button>
-    </div>
-  `;
-
+// Helper Preview Responsif (HP = Full Page, Laptop = Modal Pop-up)
+function renderModalOrPage(title, html) {
   if (window.innerWidth < 768) {
-    document.getElementById('mobileTiketTitle').textContent = k.ID_Tiket + ' • ' + k.Jenis;
+    document.getElementById('mobileTiketTitle').textContent = title;
     document.getElementById('mobileTiketBody').innerHTML = html;
     document.getElementById('mobileTiketPage').classList.remove('hidden');
   } else {
-    document.getElementById('modalTiketTitle').textContent = k.ID_Tiket + ' • ' + k.Jenis;
+    document.getElementById('modalTiketTitle').textContent = title;
     document.getElementById('modalTiketBody').innerHTML = html;
     new bootstrap.Modal(document.getElementById('tiketModal')).show();
   }
@@ -429,8 +462,71 @@ function closeMobileTiket() {
   document.getElementById('mobileTiketPage').classList.add('hidden');
 }
 
+// Preview Tiket untuk Warga (+ Tombol Batalkan)
+function bukaTiketWarga(idx) {
+  const k = (window.myTiketCache || [])[idx];
+  if (!k) return;
+  const bisaBatal = !['SELESAI', 'DIBATALKAN', 'REJECTED'].includes(k.Status);
+  const html = `
+    <div class="mb-2 d-flex justify-content-between align-items-center">
+      <span class="badge bg-secondary">${k.ID_Tiket}</span>
+      <span class="badge bg-info text-dark">${k.Status}</span>
+    </div>
+    <h6 class="fw-bold mb-1">${k.Judul_Keperluan}</h6>
+    <div class="small text-muted mb-3">Blok ${k.ID_Rumah} (${k.RT}) • ${k.Tanggal}</div>
+    <div class="p-3 bg-light rounded-3 mb-3 small" style="white-space:pre-wrap;">${k.Deskripsi}</div>
+    ${k.Link_PDF_Surat ? `<div class="mb-3"><a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-image me-1"></i>Lihat Foto Lampiran</a></div>` : ''}
+    ${k.Catatan_Pengurus ? `<div class="alert alert-warning py-2 small"><strong>Catatan:</strong> ${k.Catatan_Pengurus}</div>` : ''}
+    ${bisaBatal ? `<button class="btn btn-sm btn-outline-danger w-100" onclick="batalTiketWarga('${k.ID_Tiket}')"><i class="bi bi-x-circle me-1"></i>Batalkan Tiket Ini</button>` : ''}
+  `;
+  renderModalOrPage(k.ID_Tiket + ' • ' + k.Jenis, html);
+}
+
+async function batalTiketWarga(id_tiket) {
+  const alasan = prompt('Masukkan alasan pembatalan tiket:');
+  if (!alasan || !alasan.trim()) return showAlert('Alasan pembatalan wajib diisi.', 'warning');
+  const res = await callApi({ action: 'updateTiket', id_tiket, status: 'DIBATALKAN', catatan: `Dibatalkan warga: ${alasan.trim()}` });
+  showAlert(res.msg, res.ok ? 'success' : 'danger');
+  closeMobileTiket();
+  const modalEl = document.getElementById('tiketModal');
+  if (modalEl) {
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+  }
+  if (res.ok) showDashboard();
+}
+
+// Preview Tiket untuk Admin (+ Proses / Selesai / Reject beralasan)
+function bukaTiket(idx) {
+  const k = (window.tiketAdminCache || [])[idx];
+  if (!k) return;
+  const html = `
+    <div class="mb-2 d-flex justify-content-between align-items-center">
+      <span class="badge bg-secondary">${k.ID_Tiket}</span>
+      <span class="badge bg-info text-dark">${k.Status}</span>
+    </div>
+    <h6 class="fw-bold mb-1">${k.Judul_Keperluan}</h6>
+    <div class="small text-muted mb-3">Pelapor: <strong>Blok ${k.ID_Rumah} (${k.RT})</strong> • ${k.Tanggal}</div>
+    <div class="p-3 bg-light rounded-3 mb-3 small" style="white-space:pre-wrap;">${k.Deskripsi}</div>
+    ${k.Link_PDF_Surat ? `<div class="mb-3"><a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-image me-1"></i>Lihat Foto Lampiran</a></div>` : ''}
+    ${k.Catatan_Pengurus ? `<div class="alert alert-warning py-2 small"><strong>Catatan:</strong> ${k.Catatan_Pengurus}</div>` : ''}
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-warning flex-fill" onclick="ubahStatusTiket('${k.ID_Tiket}','PROSES')">Proses</button>
+      <button class="btn btn-sm btn-success flex-fill" onclick="ubahStatusTiket('${k.ID_Tiket}','SELESAI')">Selesai</button>
+      <button class="btn btn-sm btn-danger flex-fill" onclick="ubahStatusTiket('${k.ID_Tiket}','REJECTED')">Reject</button>
+    </div>
+  `;
+  renderModalOrPage(k.ID_Tiket + ' • ' + k.Jenis, html);
+}
+
 async function ubahStatusTiket(id_tiket, status) {
-  const res = await callApi({ action: 'updateTiket', id_tiket, status });
+  let catatan = '';
+  if (status === 'REJECTED') {
+    catatan = prompt('Masukkan alasan penolakan tiket:');
+    if (!catatan || !catatan.trim()) return showAlert('Alasan penolakan wajib diisi.', 'warning');
+    catatan = `Ditolak ${session.nama}: ${catatan.trim()}`;
+  }
+  const res = await callApi({ action: 'updateTiket', id_tiket, status, catatan });
   showAlert(res.msg, res.ok ? 'success' : 'danger');
   closeMobileTiket();
   const modalEl = document.getElementById('tiketModal');
