@@ -492,13 +492,40 @@
       <!-- TAB 5: PANEL ADMIN (RBAC & HERO NAVBAR DINAMIS) -->
       <div id="tabAdmin" class="tab-pane-custom hidden">
 
+        <!-- REKAP IURAN WARGA -->
+        <div id="cardAdminRekap" class="card p-3 mb-3 hidden">
+          <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+            <i class="bi bi-table me-2"></i>Rekap Status Iuran Bulan Ini
+          </h6>
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <select id="fRekapRT" class="form-select form-select-sm" onchange="renderRekapAdmin()">
+                <option value="ALL">Semua RT</option>
+                <option value="RT 20">RT 20</option>
+                <option value="RT 21">RT 21</option>
+                <option value="RT 22">RT 22</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <select id="fRekapStatus" class="form-select form-select-sm" onchange="renderRekapAdmin()">
+                <option value="ALL">Semua Status</option>
+                <option value="BELUM">BELUM</option>
+                <option value="LUNAS">LUNAS</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <input type="text" id="fRekapCari" class="form-control form-control-sm" placeholder="Cari Blok..." oninput="renderRekapAdmin()" />
+            </div>
+          </div>
+          <div id="rekapAdminList" class="small text-muted">Memuat rekap...</div>
+        </div>
+
         <!-- APPROVAL PEMBAYARAN -->
         <div id="cardAdminKeuangan" class="card p-3 mb-3 hidden">
           <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
             <i class="bi bi-check2-square me-2"></i>Approval Pembayaran
             <span id="cntAdminTrx" class="badge bg-danger ms-1">0</span>
           </h6>
-          <input type="text" id="fPendingCari" class="form-control form-control-sm mb-2" placeholder="Cari Blok / RT di antrean approval..." oninput="renderPendingTrxList()" />
           <div id="pendingList" class="small text-muted">Tidak ada transaksi pending.</div>
 
           <hr class="my-3">
@@ -766,33 +793,6 @@
                   <div class="col-6">
                     <input type="number" id="prjBudget" class="form-control form-control-sm" placeholder="Est. Anggaran (Rp)" required />
                   </div>
-                  <!-- REKAP IURAN WARGA -->
-                  <div id="cardAdminRekap" class="card p-3 mb-3 hidden">
-                    <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
-                      <i class="bi bi-table me-2"></i>Rekap Status Iuran Bulan Ini
-                    </h6>
-                    <div class="row g-2 mb-2">
-                      <div class="col-4">
-                        <select id="fRekapRT" class="form-select form-select-sm" onchange="renderRekapAdmin()">
-                          <option value="ALL">Semua RT</option>
-                          <option value="RT 20">RT 20</option>
-                          <option value="RT 21">RT 21</option>
-                          <option value="RT 22">RT 22</option>
-                        </select>
-                      </div>
-                      <div class="col-4">
-                        <select id="fRekapStatus" class="form-select form-select-sm" onchange="renderRekapAdmin()">
-                          <option value="ALL">Semua Status</option>
-                          <option value="BELUM">BELUM</option>
-                          <option value="LUNAS">LUNAS</option>
-                        </select>
-                      </div>
-                      <div class="col-4">
-                        <input type="text" id="fRekapCari" class="form-control form-control-sm" placeholder="Cari Blok..." oninput="renderRekapAdmin()" />
-                      </div>
-                    </div>
-                    <div id="rekapAdminList" class="small text-muted">Memuat rekap...</div>
-                  </div>
                 </div>
                 <div class="row g-2 mb-2">
                   <div class="col-6"><input type="date" id="prjMulai" class="form-control form-control-sm" required /></div>
@@ -861,33 +861,33 @@
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-            <div class="row g-2 mb-3">
-              <div class="col-6 col-md-3">
-                <select id="fTrxTipe" class="form-select form-select-sm" onchange="renderTrxModalList()">
-                  <option value="ALL">Semua Tipe</option>
-                  <option value="MASUK">Masuk</option>
-                  <option value="KELUAR">Keluar</option>
-                </select>
-              </div>
-              <div class="col-6 col-md-3">
-                <select id="fTrxCC" class="form-select form-select-sm" onchange="renderTrxModalList()">
-                  <option value="ALL">Semua CC</option>
-                  <option value="CC-01">CC-01</option>
-                  <option value="CC-02">CC-02</option>
-                  <option value="CC-03">CC-03</option>
-                  <option value="CC-04">CC-04</option>
-                  <option value="CC-05">CC-05</option>
-                </select>
-              </div>
-              <div class="col-6 col-md-3">
-                <input type="month" id="fTrxBulan" class="form-control form-control-sm" onchange="renderTrxModalList()" />
-              </div>
-              <div class="col-6 col-md-3">
-                <button class="btn btn-success btn-sm w-100 fw-semibold" onclick="downloadTrxExcel()">
-                  <i class="bi bi-file-earmark-excel me-1"></i> Excel
-                </button>
-              </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-3">
+              <select id="fTrxTipe" class="form-select form-select-sm" onchange="renderTrxModalList()">
+                <option value="ALL">Semua Tipe</option>
+                <option value="MASUK">Masuk</option>
+                <option value="KELUAR">Keluar</option>
+              </select>
             </div>
+            <div class="col-6 col-md-3">
+              <select id="fTrxCC" class="form-select form-select-sm" onchange="renderTrxModalList()">
+                <option value="ALL">Semua CC</option>
+                <option value="CC-01">CC-01</option>
+                <option value="CC-02">CC-02</option>
+                <option value="CC-03">CC-03</option>
+                <option value="CC-04">CC-04</option>
+                <option value="CC-05">CC-05</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <input type="month" id="fTrxBulan" class="form-control form-control-sm" onchange="renderTrxModalList()" />
+            </div>
+            <div class="col-6 col-md-3">
+              <button class="btn btn-success btn-sm w-100 fw-semibold" onclick="downloadTrxExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Excel
+              </button>
+            </div>
+          </div>
           <div id="trxModalList" class="small"></div>
         </div>
       </div>
