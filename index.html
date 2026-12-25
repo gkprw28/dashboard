@@ -860,23 +860,33 @@
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-          <div class="row g-2 mb-3">
-            <div class="col-4">
-              <select id="fTrxTipe" class="form-select form-select-sm" onchange="renderTrxModalList()">
-                <option value="ALL">Semua</option>
-                <option value="MASUK">Masuk</option>
-                <option value="KELUAR">Keluar</option>
-              </select>
+            <div class="row g-2 mb-3">
+              <div class="col-6 col-md-3">
+                <select id="fTrxTipe" class="form-select form-select-sm" onchange="renderTrxModalList()">
+                  <option value="ALL">Semua Tipe</option>
+                  <option value="MASUK">Masuk</option>
+                  <option value="KELUAR">Keluar</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <select id="fTrxCC" class="form-select form-select-sm" onchange="renderTrxModalList()">
+                  <option value="ALL">Semua CC</option>
+                  <option value="CC-01">CC-01</option>
+                  <option value="CC-02">CC-02</option>
+                  <option value="CC-03">CC-03</option>
+                  <option value="CC-04">CC-04</option>
+                  <option value="CC-05">CC-05</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <input type="month" id="fTrxBulan" class="form-control form-control-sm" onchange="renderTrxModalList()" />
+              </div>
+              <div class="col-6 col-md-3">
+                <button class="btn btn-success btn-sm w-100 fw-semibold" onclick="downloadTrxExcel()">
+                  <i class="bi bi-file-earmark-excel me-1"></i> Excel
+                </button>
+              </div>
             </div>
-            <div class="col-4">
-              <input type="month" id="fTrxBulan" class="form-control form-control-sm" onchange="renderTrxModalList()" />
-            </div>
-            <div class="col-4">
-              <button class="btn btn-success btn-sm w-100 fw-semibold" onclick="downloadTrxExcel()">
-                <i class="bi bi-file-earmark-excel me-1"></i> Excel
-              </button>
-            </div>
-          </div>
           <div id="trxModalList" class="small"></div>
         </div>
       </div>
