@@ -10,7 +10,6 @@ let cachedLkbList = [];
 let cachedSpsList = [];
 let cachedRekapList = [];
 let cachedPhoneMap = {};
-renderRekapAdmin();
 let session = JSON.parse(localStorage.getItem('gk_session') || 'null');
 let blokListCache = [];
 let allTrxHistoryCache = [];
@@ -468,6 +467,11 @@ async function showDashboard() {
   const projectList = res.projectList || [];
   cachedTiketList = tiketList;
   cachedProjectList = projectList;
+  cachedLkbList = res.lkbList || [];
+  cachedSpsList = res.spsList || [];
+  cachedRekapList = res.rekapWarga || [];
+  cachedPhoneMap = res.phoneMap || {};
+  renderRekapAdmin();
 
   const updList = tiketList.filter(k => k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS');
   const lapList = tiketList.filter(k => k.Jenis !== 'UPDATE_DATA');
@@ -954,16 +958,6 @@ async function handleSubmitBayar(e) {
     document.getElementById('bPeriode').value = currentYearMonth();
     showDashboard();
   }
-}
-
-function getFilteredTrx() {
-  const tipe = document.getElementById('fTrxTipe')?.value || 'ALL';
-  const bulan = document.getElementById('fTrxBulan')?.value || '';
-  return allTrxHistoryCache.filter(t => {
-    const matchTipe = tipe === 'ALL' || t.Tipe === tipe;
-    const matchBulan = !bulan || String(t.Tanggal || '').startsWith(bulan);
-    return matchTipe && matchBulan;
-  });
 }
 
 function bukaModalTransaksi() {
