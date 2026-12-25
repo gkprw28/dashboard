@@ -765,6 +765,33 @@
                   <div class="col-6">
                     <input type="number" id="prjBudget" class="form-control form-control-sm" placeholder="Est. Anggaran (Rp)" required />
                   </div>
+                  <!-- REKAP IURAN WARGA -->
+                  <div id="cardAdminRekap" class="card p-3 mb-3 hidden">
+                    <h6 class="fw-bold mb-2" style="color:var(--gk-green);">
+                      <i class="bi bi-table me-2"></i>Rekap Status Iuran Bulan Ini
+                    </h6>
+                    <div class="row g-2 mb-2">
+                      <div class="col-4">
+                        <select id="fRekapRT" class="form-select form-select-sm" onchange="renderRekapAdmin()">
+                          <option value="ALL">Semua RT</option>
+                          <option value="RT 20">RT 20</option>
+                          <option value="RT 21">RT 21</option>
+                          <option value="RT 22">RT 22</option>
+                        </select>
+                      </div>
+                      <div class="col-4">
+                        <select id="fRekapStatus" class="form-select form-select-sm" onchange="renderRekapAdmin()">
+                          <option value="ALL">Semua Status</option>
+                          <option value="BELUM">BELUM</option>
+                          <option value="LUNAS">LUNAS</option>
+                        </select>
+                      </div>
+                      <div class="col-4">
+                        <input type="text" id="fRekapCari" class="form-control form-control-sm" placeholder="Cari Blok..." oninput="renderRekapAdmin()" />
+                      </div>
+                    </div>
+                    <div id="rekapAdminList" class="small text-muted">Memuat rekap...</div>
+                  </div>
                 </div>
                 <div class="row g-2 mb-2">
                   <div class="col-6"><input type="date" id="prjMulai" class="form-control form-control-sm" required /></div>
@@ -776,7 +803,7 @@
                 <button type="submit" class="btn btn-gk btn-sm w-100 fw-semibold">Buat Project Baru</button>
               </form>
             </div>
-
+            
             <div class="tab-pane fade" id="paneLkb">
               <form onsubmit="handleSubmitLKB(event)">
                 <div class="mb-2">
