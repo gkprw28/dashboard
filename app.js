@@ -6,6 +6,11 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
 const ADMIN_TOKEN = 'Port-Admin';
 
+let cachedLkbList = [];
+let cachedSpsList = [];
+let cachedRekapList = [];
+let cachedPhoneMap = {};
+renderRekapAdmin();
 let session = JSON.parse(localStorage.getItem('gk_session') || 'null');
 let blokListCache = [];
 let allTrxHistoryCache = [];
@@ -25,7 +30,8 @@ const ADMIN_CARDS = [
   'cardAdminSekretaris',
   'cardInputHipam',
   'cardAdminLaporan',
-  'cardAdminProject'
+  'cardAdminProject',
+  'cardAdminRekap'
 ];
 
 // ==========================================
@@ -262,6 +268,9 @@ function buildAdminHeroNavbar(counts = {}) {
   const items = [
     { icon: 'bi-pie-chart-fill', label: 'Kas', target: 'tabTransparansi', isTab: true, badge: 0 }
   ];
+  if (isSuper || isBendahara || isKetuaRT) {
+    items.push({ icon: 'bi-table', label: 'Rekap', target: 'cardAdminRekap', badge: 0 });
+  }
   if (isSuper || isBendahara || isHipam)    items.push({ icon: 'bi-check2-square', label: 'Approval', target: 'cardAdminKeuangan', badge: counts.trx || 0 });
   if (isSuper || isSekretaris || isKetuaRT) items.push({ icon: 'bi-person-check', label: 'Data', target: 'cardAdminSekretaris', badge: counts.upd || 0 });
   if (isSuper || isHipam)                   items.push({ icon: 'bi-droplet-half', label: 'Meter', target: 'cardInputHipam', badge: 0 });
@@ -669,22 +678,83 @@ async function batalkanTiket(id_tiket) {
   if (res.ok) { closePreviewModal(); showDashboard(); }
 }
 
-function previewProject(id_project) {
-  const pr = cachedProjectList.find(p => p.ID_Project === id_project);
-  if (!pr) return;
-  const body = `
-    <div class="small">
-      <div><strong>ID Project:</strong> ${pr.ID_Project}</div>
-      <div><strong>Scope:</strong> ${pr.RT_Scope} • <strong>PIC:</strong> ${pr.PIC || '-'}</div>
-      <div><strong>Jadwal:</strong> ${pr.Tgl_Mulai || '-'} s/d ${pr.Tgl_Selesai || '-'}</div>
-      <div><strong>Est. Anggaran:</strong> ${rupiah(pr.Est_Anggaran_Rp)}</div>
-      <div><strong>Realisasi:</strong> ${rupiah(pr.Realisasi_Rp || 0)}</div>
-      <div><strong>Status:</strong> <span class="badge bg-success">${pr.Status}</span></div>
-      <div class="mt-2"><strong>Keterangan:</strong> ${pr.Keterangan || '-'}</div>
-    </div>
-  `;
-  showPreviewModal(`Detail Project — ${pr.Nama_Project}`, body, '');
-}
+  function makeWaUrl(hp, pesan) {
+    let clean = String(hp || '').replace(/\D/g, '');
+    if (!clean) return '';
+    if (clean.startsWith('0')) clean = '62' + clean.slice(1);
+    return `https://wa.me/${clean}?text=${encodeURIComponent(pesan)}`;
+  }
+  
+  function renderRekapAdmin() {
+    const el = document.getElementById('rekapAdminList');
+    if (!el) return;
+    const rt = document.getElementById('fRekapRT')?.value || 'ALL';
+    const st = document.getElementById('fRekapStatus')?.value || 'ALL';
+    const q  = (document.getElementById('fRekapCari')?.value || '').trim().toUpperCase();
+  
+    const filtered = cachedRekapList.filter(r =>
+      (rt === 'ALL' || r.rt === rt) &&
+      (st === 'ALL' || r.status_iuran === st) &&
+      (!q || String(r.id_rumah).toUpperCase().includes(q))
+    );
+  
+    el.innerHTML = filtered.length ? filtered.map(r => {
+      const waUrl = r.no_hp
+        ? makeWaUrl(r.no_hp, `Halo Bapak/Ibu Blok ${r.id_rumah}, mengingatkan iuran RT bulan ${r.periode} sebesar ${rupiah(r.nominal_iuran)}. Terima kasih.`)
+        : '';
+      return `
+        <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold text-dark">${r.id_rumah} (${r.rt})</div>
+            <div class="text-muted">${r.periode} • ${rupiah(r.nominal_iuran)}</div>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <span class="badge ${r.status_iuran === 'LUNAS' ? 'bg-success' : 'bg-danger'}">${r.status_iuran}</span>
+            ${r.status_iuran === 'BELUM' && waUrl ? `<a href="${waUrl}" target="_blank" class="btn btn-sm btn-outline-success py-0 px-2"><i class="bi bi-whatsapp"></i></a>` : ''}
+          </div>
+        </div>`;
+    }).join('') : '<div class="text-muted text-center py-2">Data tidak ditemukan.</div>';
+  }
+  
+  function previewProject(id_project) {
+    const pr = cachedProjectList.find(p => p.ID_Project === id_project);
+    if (!pr) return;
+    const lkb = cachedLkbList.filter(x => x.ID_Project === id_project);
+    const sps = cachedSpsList.filter(x => x.ID_Project === id_project);
+  
+    const lkbHtml = lkb.length
+      ? lkb.map(i => `<div class="d-flex justify-content-between border-bottom py-1"><span>${i.Nama_Barang} (${i.Qty_Rencana} ${i.Satuan})</span><strong>${rupiah(i.Est_Total)}</strong></div>`).join('')
+      : '<div class="text-muted">Belum ada item LKB.</div>';
+    const spsHtml = sps.length
+      ? sps.map(s => `<div class="d-flex justify-content-between border-bottom py-1"><span>${s.Nama_Donatur}: ${s.Nama_Barang_Jasa} (${s.Qty} ${s.Satuan})</span><strong>${rupiah(s.Est_Nilai_Rp)}</strong></div>`).join('')
+      : '<div class="text-muted">Belum ada sumbangan barang (SPS).</div>';
+  
+    const body = `
+      <div class="small mb-3">
+        <div><strong>ID Project:</strong> ${pr.ID_Project}</div>
+        <div><strong>Scope:</strong> ${pr.RT_Scope} • <strong>PIC:</strong> ${pr.PIC || '-'}</div>
+        <div><strong>Jadwal:</strong> ${pr.Tgl_Mulai || '-'} s/d ${pr.Tgl_Selesai || '-'}</div>
+        <div><strong>Est. Anggaran:</strong> ${rupiah(pr.Est_Anggaran_Rp)} • <strong>Realisasi:</strong> <span class="text-success fw-bold">${rupiah(pr.Realisasi_Rp || 0)}</span></div>
+        <div><strong>Status:</strong> <span class="badge bg-success">${pr.Status}</span></div>
+      </div>
+      <div class="small mb-2"><div class="fw-bold mb-1">Kebutuhan Project (LKB)</div>${lkbHtml}</div>
+      <div class="small"><div class="fw-bold mb-1">Sumbangan Masuk (SPS)</div>${spsHtml}</div>
+    `;
+    showPreviewModal(`Detail Project — ${pr.Nama_Project}`, body, '');
+  }
+  
+  // Update getFilteredTrx() agar support filter CC
+  function getFilteredTrx() {
+    const tipe  = document.getElementById('fTrxTipe')?.value || 'ALL';
+    const cc    = document.getElementById('fTrxCC')?.value || 'ALL';
+    const bulan = document.getElementById('fTrxBulan')?.value || '';
+    return allTrxHistoryCache.filter(t => {
+      const matchTipe  = tipe === 'ALL' || t.Tipe === tipe;
+      const matchCC    = cc === 'ALL' || t.ID_CC === cc;
+      const matchBulan = !bulan || String(t.Tanggal || '').startsWith(bulan);
+      return matchTipe && matchCC && matchBulan;
+    });
+  }
 
 // ==========================================
 // MASTER TARIF RT & HIPAM (RIWAYAT + EFEKTIF + SYNC activeTarif)
