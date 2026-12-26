@@ -82,7 +82,7 @@
     .kpi-val { font-size: 1.4rem; font-weight: 800; line-height: 1.2; word-break: break-word; }
     .kpi-label { font-size: 0.74rem; opacity: 0.92; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
 
-    /* SPLIT INPUT BLOK A-I + "-" + 2 DIGIT */
+    /* SPLIT INPUT BLOK A-I + "-" + 2 DIGIT (KHUSUS FORM ADMIN) */
     .blok-split {
       display: flex;
       align-items: center;
@@ -404,7 +404,7 @@
 
   <div class="container" style="max-width: 1140px;">
 
-    <!-- LOGIN WARGA (SPLIT BLOK A-I - 2 DIGIT + AUTO JUMP + PASSWORD DOB) -->
+    <!-- LOGIN WARGA (SINGLE INPUT BLOK X-## + PASSWORD DOB DD-MM-YYYY + AUTO SAVE PASSWORD) -->
     <div id="viewLoginWarga" class="mx-auto" style="max-width: 450px;">
       <div class="card-app">
         <div class="card-app-header bg-white">
@@ -412,22 +412,14 @@
           <span class="badge bg-success-subtle text-success rounded-pill">RW 28</span>
         </div>
         <div class="card-app-body">
-          <p class="text-muted small mb-3">Ketik atau pilih huruf blok <strong>A–I</strong>, lalu 2 digit nomor rumah. Kursor otomatis lompat ke kolom berikutnya.</p>
+          <p class="text-muted small mb-3">Masukkan blok rumah (<strong>A–I</strong> + 2 digit angka) dan password tanggal lahir Anda.</p>
           <form onsubmit="handleLoginWarga(event)">
-            <!-- Hidden username untuk trigger Save Password browser -->
-            <input type="text" id="wBlokFull" name="username" autocomplete="username"
-              tabindex="-1" aria-hidden="true"
-              style="position:absolute;opacity:0;pointer-events:none;height:0;width:0;" />
-
             <div class="mb-3">
               <label class="form-label small fw-semibold">Blok & Nomor Rumah</label>
-              <div class="blok-split">
-                <input type="text" list="blokLetters" id="wBlokL" class="blok-letter" maxlength="1" placeholder="A" autocomplete="off" required
-                  oninput="handleBlokLetterInput(this, 'wBlokN')" />
-                <span class="blok-sep">-</span>
-                <input type="text" inputmode="numeric" id="wBlokN" class="blok-num" maxlength="2" placeholder="01" autocomplete="off" required
-                  oninput="handleBlokNumInput(this, 'wDob')" onkeydown="handleBlokNumKeydown(event, 'wBlokL')" />
-              </div>
+              <input type="text" id="wBlok" name="username" class="form-control fw-bold text-uppercase"
+                maxlength="4" placeholder="A-01" autocomplete="username" required
+                oninput="maskBlokInput(this, 'wDob')" />
+              <div class="form-text small">Ketik huruf blok A–I lalu 2 digit nomor (contoh: A01 → A-01).</div>
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">Password (Tanggal Lahir: DD-MM-YYYY)</label>

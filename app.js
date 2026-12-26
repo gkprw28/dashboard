@@ -1,9 +1,10 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v15.4 (Login Password DOB + Auto Save Password + Persistent Session localStorage)
+ * Versi: v15.5 (Single Input Blok X-## + Login Password DOB + Auto Save Password + localStorage)
  * Fitur:
- * - Split Blok Input A-I + "-" + 2 digit angka dengan Auto-Jump & Backspace back
+ * - Login Warga: Input tunggal Blok X-## (auto-masking A-I + 2 digit) sebagai username native browser
  * - Login Warga: Password Tanggal Lahir (DD-MM-YYYY) + Show/Hide + Auto Save Password Browser
+ * - Split Blok Input A-I + "-" + 2 digit angka tetap dipakai di Form Admin
  * - Persistent Login Session pakai localStorage (tetap login walau browser ditutup)
  * - Fix deteksi ?rewe=28 (support search query & hash fallback)
  * - Preview Total untuk Warga & Admin (semua lampiran gambar/PDF dibuka di tab baru)
@@ -135,11 +136,28 @@ function hideLoader() {
   });
 })();
 
-// ==================== SPLIT BLOK INPUT (A-I + 2 DIGIT + AUTO JUMP) ====================
+// ==================== MASKING BLOK WARGA TUNGGAL (X-##) ====================
+function maskBlokInput(el, nextId) {
+  let raw = el.value.toUpperCase();
+  let letter = raw.replace(/[^A-I]/g, '').slice(0, 1);
+  let nums = raw.replace(/[^0-9]/g, '').slice(0, 2);
+
+  if (letter && nums.length > 0) {
+    el.value = `${letter}-${nums}`;
+  } else {
+    el.value = letter;
+  }
+
+  if (letter && nums.length === 2 && nextId) {
+    const nxt = document.getElementById(nextId);
+    if (nxt) nxt.focus();
+  }
+}
+
+// ==================== SPLIT BLOK INPUT (A-I + 2 DIGIT - FORM ADMIN) ====================
 function handleBlokLetterInput(el, nextId) {
   let v = el.value.toUpperCase().replace(/[^A-I]/g, '');
   el.value = v.slice(0, 1);
-  if (el.id === 'wBlokL') syncHiddenUsername();
   if (el.value.length === 1 && nextId) {
     const nxt = document.getElementById(nextId);
     if (nxt) nxt.focus();
@@ -149,7 +167,6 @@ function handleBlokLetterInput(el, nextId) {
 function handleBlokNumInput(el, nextId) {
   let v = el.value.replace(/\D/g, '');
   el.value = v.slice(0, 2);
-  if (el.id === 'wBlokN') syncHiddenUsername();
   if (el.value.length === 2 && nextId) {
     const nxt = document.getElementById(nextId);
     if (nxt) nxt.focus();
@@ -161,13 +178,6 @@ function handleBlokNumKeydown(e, prevId) {
     const prv = document.getElementById(prevId);
     if (prv) prv.focus();
   }
-}
-
-function syncHiddenUsername() {
-  const fullEl = document.getElementById('wBlokFull');
-  if (!fullEl) return;
-  const blok = getSplitBlok('wBlokL', 'wBlokN');
-  fullEl.value = blok || '';
 }
 
 function getSplitBlok(letterId, numId) {
@@ -279,7 +289,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 function showLoginScreen() {
   showEl('viewWarga', false); showEl('viewAdmin', false); showEl('badgeUserRole', false); showEl('btnLogout', false);
   showEl('viewLoginWarga', !IS_ADMIN_URL); showEl('viewLoginAdmin', IS_ADMIN_URL);
-  if (!IS_ADMIN_URL) setTimeout(() => document.getElementById('wBlokL')?.focus(), 150);
+  if (!IS_ADMIN_URL) setTimeout(() => document.getElementById('wBlok')?.focus(), 150);
 }
 
 function enterApp() {
@@ -381,15 +391,15 @@ function logout() { clearSession(); showLoginScreen(); }
 
 async function handleLoginWarga(e) {
   e.preventDefault();
-  const blok = getSplitBlok('wBlokL', 'wBlokN');
-  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka (contoh: A-01).', 'warning');
+  const blok = (document.getElementById('wBlok')?.value || '').trim().toUpperCase();
+  if (!/^[A-I]-\d{2}$/.test(blok)) {
+    return Swal.fire('Format Salah', 'Ketik blok A–I dan 2 digit angka (contoh: A-01).', 'warning');
+  }
 
   const rawDob = (document.getElementById('wDob').value || '').trim();
   const m = rawDob.match(/^(\d{2})-(\d{2})-(\d{4})$/);
   if (!m) return Swal.fire('Format Salah', 'Masukkan tanggal lahir 8 digit (DD-MM-YYYY), contoh: 06081998.', 'warning');
   const dobIso = `${m[3]}-${m[2]}-${m[1]}`;
-
-  syncHiddenUsername();
 
   const res = await api(
     { action: 'loginWarga', id_rumah: blok, tgl_lahir: dobIso, no_hp: document.getElementById('wHp').value },
