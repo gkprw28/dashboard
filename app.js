@@ -1,6 +1,11 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v14.0 (Input Blok X-## + Hero Warga + Strict RBAC + Full Preview Modal + Project/LKB/SPS + Void + Cancel Tiket)
+ * Versi: v15.0
+ * Fitur:
+ * - Split Blok Input A-G + "-" + 2 digit angka dengan Auto-Jump & Backspace back
+ * - Preview Total untuk Warga & Admin (semua lampiran gambar/PDF dibuka di tab baru)
+ * - Pengumuman Board Full Color (INFO / PENTING / KERJA_BAKTI) + Masa Berlaku / Sisa Hari
+ * - Strict RBAC Admin Buttons & Tabs
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -8,7 +13,7 @@ const ADMIN_TOKEN = '28';
 
 const urlParams = new URLSearchParams(window.location.search);
 const IS_ADMIN_URL = urlParams.get('rewe') === ADMIN_TOKEN;
-const SESSION_KEY = IS_ADMIN_URL ? 'gk_session_admin_v14' : 'gk_session_warga_v14';
+const SESSION_KEY = IS_ADMIN_URL ? 'gk_session_admin_v15' : 'gk_session_warga_v15';
 
 let SESSION = null;
 let BLOK_LIST = [];
@@ -21,10 +26,37 @@ function rp(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
 function showEl(id, show) { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !show); }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
 
-function formatBlokInput(el) {
-  let v = el.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-  if (v.length >= 2 && /^[A-Z]\d/.test(v)) v = v[0] + '-' + v.slice(1);
-  el.value = v.slice(0, 4);
+// ==================== SPLIT BLOK INPUT (A-G + 2 DIGIT + AUTO JUMP) ====================
+function handleBlokLetterInput(el, nextId) {
+  let v = el.value.toUpperCase().replace(/[^A-G]/g, '');
+  el.value = v.slice(0, 1);
+  if (el.value.length === 1 && nextId) {
+    const nxt = document.getElementById(nextId);
+    if (nxt) nxt.focus();
+  }
+}
+
+function handleBlokNumInput(el, nextId) {
+  let v = el.value.replace(/\D/g, '');
+  el.value = v.slice(0, 2);
+  if (el.value.length === 2 && nextId) {
+    const nxt = document.getElementById(nextId);
+    if (nxt) nxt.focus();
+  }
+}
+
+function handleBlokNumKeydown(e, prevId) {
+  if (e.key === 'Backspace' && e.target.value === '' && prevId) {
+    const prv = document.getElementById(prevId);
+    if (prv) prv.focus();
+  }
+}
+
+function getSplitBlok(letterId, numId) {
+  const l = (document.getElementById(letterId)?.value || '').trim().toUpperCase();
+  const n = (document.getElementById(numId)?.value || '').trim();
+  if (!/^[A-G]$/.test(l) || !/^\d{2}$/.test(n)) return '';
+  return `${l}-${n}`;
 }
 
 async function api(payload) {
@@ -45,6 +77,11 @@ function fileToBase64(file) {
 window.addEventListener('DOMContentLoaded', async () => {
   const ym = new Date().toISOString().slice(0, 7);
   ['bPeriode', 'tnPeriode'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ym; });
+  const pgSampai = document.getElementById('pgSampai');
+  if (pgSampai) {
+    const d = new Date(); d.setDate(d.getDate() + 7);
+    pgSampai.value = d.toISOString().slice(0, 10);
+  }
   document.body.classList.toggle('mode-admin', IS_ADMIN_URL);
   document.getElementById('topbarSubtitle').textContent = IS_ADMIN_URL ? 'Panel Pengurus & Admin RW 28' : 'Portal Digital Warga RW 28 • Purwosari';
 
@@ -60,6 +97,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 function showLoginScreen() {
   showEl('viewWarga', false); showEl('viewAdmin', false); showEl('badgeUserRole', false); showEl('btnLogout', false);
   showEl('viewLoginWarga', !IS_ADMIN_URL); showEl('viewLoginAdmin', IS_ADMIN_URL);
+  if (!IS_ADMIN_URL) setTimeout(() => document.getElementById('wBlokL')?.focus(), 150);
 }
 
 function enterApp() {
@@ -78,34 +116,39 @@ function enterApp() {
   loadDashboard();
 }
 
-function applyAdminRBAC() {
-  const role = String(SESSION.role || '').toUpperCase();
-  const div  = String(SESSION.divisi || '').toUpperCase();
-  const isSuper = role === 'SUPERADMIN';
-  const isHipam = div === 'HIPAM' || role === 'ADMIN_HIPAM';
-  const isBend  = div === 'BENDAHARA';
-  const isSek   = div === 'SEKRETARIS';
-  const isRT    = role.startsWith('ADMIN_RT');
+function getAdminRoleFlags() {
+  const role = String(SESSION?.role || '').toUpperCase();
+  const div  = String(SESSION?.divisi || '').toUpperCase();
+  return {
+    isSuper: role === 'SUPERADMIN',
+    isHipam: div === 'HIPAM' || role === 'ADMIN_HIPAM',
+    isBend: div === 'BENDAHARA',
+    isSek: div === 'SEKRETARIS',
+    isRT: role.startsWith('ADMIN_RT')
+  };
+}
 
-  showEl('navAApproval', isSuper || isHipam || isBend || isRT);
-  showEl('boxBayarTunai', isSuper || isBend);
-  showEl('navAKas', isSuper || isBend);
-  showEl('navAHipam', isSuper || isHipam);
-  showEl('navATiket', isSuper || isSek || isRT || isBend);
-  showEl('navAProject', isSuper || isBend || isRT);
-  showEl('navARekap', isSuper || isBend || isRT);
-  showEl('navAPengaturan', isSuper || isBend || isHipam || isSek || isRT);
-  showEl('boxTarifRT', isSuper || isBend);
-  showEl('boxTarifHipam', isSuper || isHipam);
-  showEl('boxPengumuman', isSuper || isSek || isRT);
+function applyAdminRBAC() {
+  const f = getAdminRoleFlags();
+  showEl('navAApproval', f.isSuper || f.isHipam || f.isBend || f.isRT);
+  showEl('boxBayarTunai', f.isSuper || f.isBend);
+  showEl('navAKas', f.isSuper || f.isBend);
+  showEl('navAHipam', f.isSuper || f.isHipam);
+  showEl('navATiket', f.isSuper || f.isSek || f.isRT || f.isBend);
+  showEl('navAProject', f.isSuper || f.isBend || f.isRT);
+  showEl('navARekap', f.isSuper || f.isBend || f.isRT);
+  showEl('navAPengaturan', f.isSuper || f.isBend || f.isHipam || f.isSek || f.isRT);
+  showEl('boxTarifRT', f.isSuper || f.isBend);
+  showEl('boxTarifHipam', f.isSuper || f.isHipam);
+  showEl('boxPengumuman', f.isSuper || f.isSek || f.isRT);
 }
 
 function logout() { clearSession(); showLoginScreen(); }
 
 async function handleLoginWarga(e) {
   e.preventDefault();
-  const blok = document.getElementById('wBlok').value.trim().toUpperCase();
-  if (!/^[A-Z]-\d{2}$/.test(blok)) return Swal.fire('Format Salah', 'Gunakan format X-## (contoh: A-01).', 'warning');
+  const blok = getSplitBlok('wBlokL', 'wBlokN');
+  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka (contoh: A-01).', 'warning');
   Swal.fire({ title: 'Memverifikasi...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
   const res = await api({ action: 'loginWarga', id_rumah: blok, tgl_lahir: document.getElementById('wDob').value, no_hp: document.getElementById('wHp').value });
   Swal.close();
@@ -129,10 +172,42 @@ async function loadDashboard() {
   SESSION.role === 'Warga' ? renderWargaDashboard() : renderAdminDashboard();
 }
 
-function renderWargaDashboard() {
-  const pList = DASH.pengumuman || [];
+// ==================== PENGUMUMAN BOARD FULL COLOR ====================
+function renderPengumumanBoard(pList) {
   showEl('boxPengumumanWarga', pList.length > 0);
-  if (pList.length) document.getElementById('listPengumumanWarga').innerHTML = pList.slice(0, 3).map(p => `<div class="list-item-card"><div class="d-flex justify-content-between"><strong>${p.Judul}</strong><span class="badge bg-success-subtle text-success rounded-pill">${p.Kategori}</span></div><div class="small text-muted">${p.Isi}</div></div>`).join('');
+  if (!pList.length) return;
+  const meta = {
+    INFO: { icon: 'bi-info-circle-fill', label: 'INFO' },
+    PENTING: { icon: 'bi-exclamation-triangle-fill', label: 'PENTING' },
+    KERJA_BAKTI: { icon: 'bi-tools', label: 'KERJA BAKTI' }
+  };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  document.getElementById('listPengumumanWarga').innerHTML = pList.map(p => {
+    const k = String(p.Kategori || 'INFO').toUpperCase();
+    const m = meta[k] || meta.INFO;
+    let badgeDur = '';
+    if (p.Berlaku_Sampai) {
+      const exp = new Date(p.Berlaku_Sampai + 'T00:00:00');
+      const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+      badgeDur = diffDays <= 0 ? 'Berakhir hari ini' : `Tampil ${diffDays} hari lagi (s/d ${p.Berlaku_Sampai})`;
+    }
+    return `<div class="col-12 col-md-4">
+      <div class="ann-card ann-${k}">
+        <i class="bi ${m.icon} ann-icon-bg"></i>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="badge bg-light text-dark rounded-pill"><i class="bi ${m.icon} me-1"></i>${m.label}</span>
+          <span class="small opacity-75">${p.Tanggal || ''}</span>
+        </div>
+        <div class="fw-bold fs-6 mb-1">${p.Judul}</div>
+        <div class="small opacity-90 mb-2">${p.Isi}</div>
+        ${badgeDur ? `<div class="small opacity-75"><i class="bi bi-clock me-1"></i>${badgeDur}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderWargaDashboard() {
+  renderPengumumanBoard(DASH.pengumuman || []);
 
   const info = DASH.tagihanInfo || {};
   document.getElementById('wKpiTotal').textContent = rp(info.totalAkumulasi);
@@ -145,13 +220,13 @@ function renderWargaDashboard() {
   syncNominalWarga();
 
   const trx = DASH.myTrx || [];
-  document.getElementById('listWTrx').innerHTML = trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${t.Tanggal} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span>${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat pembayaran.</div>';
+  document.getElementById('listWTrx').innerHTML = trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${t.Tanggal} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat pembayaran.</div>';
 
   const mtr = DASH.myMeter || [];
-  document.getElementById('listWMeter').innerHTML = mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="text-end"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div></div>`).join('') : '<div class="text-muted small">Belum ada data meter air.</div>';
+  document.getElementById('listWMeter').innerHTML = mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`).join('') : '<div class="text-muted small">Belum ada data meter air.</div>';
 
   const tkt = DASH.myTiket || [];
-  document.getElementById('listWTiket').innerHTML = tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>';
+  document.getElementById('listWTiket').innerHTML = tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>';
 }
 
 function syncNominalWarga() {
@@ -174,27 +249,77 @@ function renderAdminDashboard() {
 function renderPendingTrxList() {
   const q = (document.getElementById('fPendingCari')?.value || '').toLowerCase();
   const list = (DASH.pendingTrx || []).filter(t => !q || String(t.ID_Rumah_Ref).toLowerCase().includes(q) || String(t.ID_Transaksi).toLowerCase().includes(q));
-  document.getElementById('listPendingTrx').innerHTML = list.length ? list.map(t => `<div class="list-item-card"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><div class="fw-bold">${t.ID_Rumah_Ref} (${t.RT}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref}</span></div><div class="small text-muted">${t.ID_Transaksi} • ${t.Tanggal} • ${t.Metode}</div><div class="small mt-1">${t.Keterangan || '-'}</div>${t.Link_Bukti ? `<a href="${t.Link_Bukti}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill mt-2"><i class="bi bi-image me-1"></i>Lihat Bukti</a>` : ''}</div><div class="text-end"><div class="fs-5 fw-bold mb-2">${rp(t.Nominal_Rp)}</div><div class="d-flex gap-2 justify-content-end"><button class="btn btn-sm btn-success rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button></div></div></div></div>`).join('') : '<div class="text-muted small">Tidak ada antrean sesuai role Anda.</div>';
+  document.getElementById('listPendingTrx').innerHTML = list.length ? list.map(t => `<div class="list-item-card"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><div class="fw-bold">${t.ID_Rumah_Ref} (${t.RT}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref}</span></div><div class="small text-muted">${t.ID_Transaksi} • ${t.Tanggal} • ${t.Metode}</div><div class="small mt-1">${t.Keterangan || '-'}</div></div><div class="text-end"><div class="fs-5 fw-bold mb-2">${rp(t.Nominal_Rp)}</div><div class="d-flex gap-2 justify-content-end flex-wrap"><button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye me-1"></i>Preview</button><button class="btn btn-sm btn-success rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button></div></div></div></div>`).join('') : '<div class="text-muted small">Tidak ada antrean sesuai role Anda.</div>';
 }
 
 function renderAdminTrxHistory() {
   const list = (DASH.trxHistory || []).slice(0, 20);
-  document.getElementById('listTrxHistory').innerHTML = list.length ? list.map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref}</div><div class="small text-muted">${t.Tanggal} • ${t.ID_Rumah_Ref || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button></div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat.</div>';
+  document.getElementById('listTrxHistory').innerHTML = list.length ? list.map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref}</div><div class="small text-muted">${t.Tanggal} • ${t.ID_Rumah_Ref || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button></div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat.</div>';
 }
 
 function renderAdminMeter() {
   const list = (DASH.meterList || []).slice().reverse().slice(0, 25);
-  document.getElementById('listAMeter').innerHTML = list.length ? list.map(m => `<div class="list-item-card d-flex justify-content-between"><div><div class="fw-bold">${m.ID_Rumah} (${m.RT}) • ${m.Periode}</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div></div><div class="text-end"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div></div>`).join('') : '<div class="text-muted small">Belum ada data meteran.</div>';
+  document.getElementById('listAMeter').innerHTML = list.length ? list.map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${m.ID_Rumah} (${m.RT}) • ${m.Periode}</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div></div><div class="d-flex align-items-center gap-2"><div class="text-end"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye"></i></button></div></div>`).join('') : '<div class="text-muted small">Belum ada data meteran.</div>';
 }
 
 function renderAdminTiket() {
   const f = document.getElementById('fUpdStatus')?.value || 'ALL';
   const list = (DASH.tiketList || []).filter(k => f === 'ALL' || k.Status === f).slice().reverse();
-  document.getElementById('listATiket').innerHTML = list.length ? list.map(k => `<div class="list-item-card"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap"><span class="badge bg-secondary rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}')"><i class="bi bi-eye me-1"></i>Preview</button>${k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` : `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update Status</button>`}</div></div></div>`).join('') : '<div class="text-muted small">Tidak ada data.</div>';
+  document.getElementById('listATiket').innerHTML = list.length ? list.map(k => `<div class="list-item-card"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap"><span class="badge bg-secondary rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>${k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` : `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`}</div></div></div>`).join('') : '<div class="text-muted small">Tidak ada data.</div>';
 }
 
-function openPreviewTiket(id) {
-  const k = (DASH.tiketList || []).find(x => x.ID_Tiket === id);
+// ==================== UNIVERSAL PREVIEW MODAL (WARGA & ADMIN) ====================
+function showModalPreview(title, bodyHtml, footerHtml) {
+  document.getElementById('modalPreviewTitle').innerHTML = title;
+  document.getElementById('modalPreviewBody').innerHTML = bodyHtml;
+  document.getElementById('modalPreviewFooter').innerHTML = footerHtml || '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+  new bootstrap.Modal(document.getElementById('modalPreview')).show();
+}
+
+function openPreviewTrx(id, isAdmin) {
+  const pool = [...(DASH.pendingTrx || []), ...(DASH.trxHistory || []), ...(DASH.myTrx || [])];
+  const t = pool.find(x => x.ID_Transaksi === id);
+  if (!t) return;
+  const html = `
+    <div class="row g-2 mb-3">
+      <div class="col-6"><strong>ID Transaksi:</strong><br/>${t.ID_Transaksi}</div>
+      <div class="col-6"><strong>Status:</strong><br/><span class="badge bg-primary">${t.Status_Verif}</span></div>
+      <div class="col-6"><strong>Blok / RT:</strong><br/>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</div>
+      <div class="col-6"><strong>Jenis / Metode:</strong><br/>${t.Mode_Ref} • ${t.Metode}</div>
+      <div class="col-6"><strong>Tanggal:</strong><br/>${t.Tanggal}</div>
+      <div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div>
+    </div>
+    <div class="p-3 bg-light rounded-3 mb-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div>
+    ${t.Link_Bukti ? `<a href="${t.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-primary rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Bukti / Lampiran di Tab Baru</a>` : '<div class="text-muted small">Tidak ada lampiran bukti.</div>'}
+  `;
+  let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+  if (isAdmin && t.Status_Verif === 'PENDING') {
+    footer = `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button>` + footer;
+  }
+  showModalPreview('<i class="bi bi-receipt me-2"></i>Preview Transaksi', html, footer);
+}
+
+function openPreviewMeter(id) {
+  const pool = [...(DASH.meterList || []), ...(DASH.myMeter || [])];
+  const m = pool.find(x => x.ID_Meter === id);
+  if (!m) return;
+  const html = `
+    <div class="row g-2 mb-3">
+      <div class="col-6"><strong>ID Meter:</strong><br/>${m.ID_Meter}</div>
+      <div class="col-6"><strong>Periode:</strong><br/>${m.Periode}</div>
+      <div class="col-6"><strong>Blok / RT:</strong><br/>${m.ID_Rumah} (${m.RT})</div>
+      <div class="col-6"><strong>Status Bayar:</strong><br/><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'}">${m.Status_Bayar}</span></div>
+      <div class="col-6"><strong>Meter Awal → Akhir:</strong><br/>${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div>
+      <div class="col-6"><strong>Tagihan:</strong><br/><span class="fs-5 fw-bold text-info">${rp(m.Tagihan_Rp)}</span></div>
+    </div>
+    ${m.Link_Foto ? `<a href="${m.Link_Foto}" target="_blank" rel="noopener" class="btn btn-info text-white rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Foto Meteran di Tab Baru</a>` : '<div class="text-muted small">Tidak ada foto meteran.</div>'}
+  `;
+  showModalPreview('<i class="bi bi-droplet-fill me-2"></i>Preview Meter Air HIPAM', html);
+}
+
+function openPreviewTiket(id, isAdmin) {
+  const pool = [...(DASH.tiketList || []), ...(DASH.myTiket || [])];
+  const k = pool.find(x => x.ID_Tiket === id);
   if (!k) return;
   let html = `<div class="mb-2"><strong>ID:</strong> ${k.ID_Tiket} | <strong>Blok:</strong> ${k.ID_Rumah} (${k.RT}) | <strong>Status:</strong> <span class="badge bg-primary">${k.Status}</span></div>`;
   if (k.Jenis === 'UPDATE_DATA') {
@@ -205,15 +330,19 @@ function openPreviewTiket(id) {
       <tr><td>No. HP</td><td>${lama.no_hp || '-'}</td><td class="fw-bold text-success">${baru.no_hp || '-'}</td></tr>
       <tr><td>Tgl Lahir</td><td>${lama.tgl_lahir || '-'}</td><td class="fw-bold text-success">${baru.tgl_lahir || '-'}</td></tr>
       <tr><td>Status</td><td>${lama.status_hunian || '-'}</td><td class="fw-bold text-success">${baru.status_hunian || '-'}</td></tr>
-      <tr><td>KTP / KK</td><td>${lama.link_ktp ? `<a href="${lama.link_ktp}" target="_blank">KTP</a>` : '-'} / ${lama.link_kk ? `<a href="${lama.link_kk}" target="_blank">KK</a>` : '-'}</td><td>${baru.link_ktp ? `<a href="${baru.link_ktp}" target="_blank">KTP Baru</a>` : '-'} / ${baru.link_kk ? `<a href="${baru.link_kk}" target="_blank">KK Baru</a>` : '-'}</td></tr>
+      <tr><td>KTP / KK</td><td>${lama.link_ktp ? `<a href="${lama.link_ktp}" target="_blank" rel="noopener">KTP Lama</a>` : '-'} / ${lama.link_kk ? `<a href="${lama.link_kk}" target="_blank" rel="noopener">KK Lama</a>` : '-'}</td><td>${baru.link_ktp ? `<a href="${baru.link_ktp}" target="_blank" rel="noopener">KTP Baru</a>` : '-'} / ${baru.link_kk ? `<a href="${baru.link_kk}" target="_blank" rel="noopener">KK Baru</a>` : '-'}</td></tr>
     </tbody></table>`;
   } else {
     html += `<div class="p-3 bg-light rounded-3 mt-2">${k.Deskripsi || '-'}</div>`;
     if (k.No_Surat) html += `<div class="mt-2"><strong>No. Surat:</strong> ${k.No_Surat}</div>`;
-    if (k.Link_PDF_Surat) html += `<a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-primary rounded-pill mt-3"><i class="bi bi-file-earmark-image me-1"></i>Buka Lampiran</a>`;
+    if (k.Catatan_Pengurus) html += `<div class="mt-1 small text-muted"><strong>Catatan Pengurus:</strong> ${k.Catatan_Pengurus}</div>`;
+    if (k.Link_PDF_Surat) html += `<a href="${k.Link_PDF_Surat}" target="_blank" rel="noopener" class="btn btn-sm btn-primary rounded-pill mt-3"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Lampiran / PDF di Tab Baru</a>`;
   }
-  document.getElementById('modalPreviewBody').innerHTML = html;
-  new bootstrap.Modal(document.getElementById('modalPreview')).show();
+  let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+  if (isAdmin && k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS') {
+    footer = `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` + footer;
+  }
+  showModalPreview('<i class="bi bi-file-earmark-text me-2"></i>Preview Tiket / Pengajuan', html, footer);
 }
 
 function renderProjects() {
@@ -231,6 +360,7 @@ function exportRekapCSV() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `Rekap_Iuran_RW28.csv`; a.click();
 }
 
+// ==================== HANDLERS ====================
 async function handleSubmitBayar(e) {
   e.preventDefault();
   const res = await api({ action: 'submitBayar', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis: document.getElementById('bJenis').value, periode_tagihan: document.getElementById('bPeriode').value, metode: document.getElementById('bMetode').value, nominal: document.getElementById('bNominal').value, keterangan: document.getElementById('bKet').value, foto_base64: await fileToBase64(document.getElementById('bFoto').files[0]) });
@@ -266,7 +396,9 @@ async function voidTrx(id) {
 }
 async function handleBayarTunai(e) {
   e.preventDefault();
-  const res = await api({ action: 'submitBayarTunai', id_admin: SESSION.id_admin, id_rumah: document.getElementById('tnBlok').value.toUpperCase(), jenis: document.getElementById('tnJenis').value, periode_tagihan: document.getElementById('tnPeriode').value, nominal: document.getElementById('tnNominal').value, keterangan: document.getElementById('tnKet').value, foto_base64: await fileToBase64(document.getElementById('tnFoto').files[0]) });
+  const blok = getSplitBlok('tnBlokL', 'tnBlokN');
+  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
+  const res = await api({ action: 'submitBayarTunai', id_admin: SESSION.id_admin, id_rumah: blok, jenis: document.getElementById('tnJenis').value, periode_tagihan: document.getElementById('tnPeriode').value, nominal: document.getElementById('tnNominal').value, keterangan: document.getElementById('tnKet').value, foto_base64: await fileToBase64(document.getElementById('tnFoto').files[0]) });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function handlePengeluaran(e) {
@@ -275,20 +407,24 @@ async function handlePengeluaran(e) {
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 function syncMeterAwal() {
-  const id = document.getElementById('mBlok').value.toUpperCase();
+  const id = getSplitBlok('mBlokL', 'mBlokN');
+  if (!id) return;
   const b = BLOK_LIST.find(x => String(x.id).toUpperCase() === id);
   if (b) document.getElementById('mAwal').value = b.meter_akhir || 0;
 }
 async function handleInputMeter(e) {
   e.preventDefault();
-  const id = document.getElementById('mBlok').value.toUpperCase();
+  const id = getSplitBlok('mBlokL', 'mBlokN');
+  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
   const b = BLOK_LIST.find(x => String(x.id).toUpperCase() === id);
   const res = await api({ action: 'inputMeteran', id_admin: SESSION.id_admin, id_rumah: id, rt: b ? b.rt : 'RW 28', meter_awal: document.getElementById('mAwal').value, meter_akhir: document.getElementById('mAkhir').value, kondisi: document.getElementById('mKondisi').value, foto_base64: await fileToBase64(document.getElementById('mFoto').files[0]) });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function handleStatusHipam(e) {
   e.preventDefault();
-  const res = await api({ action: 'updateStatusHipam', id_admin: SESSION.id_admin, id_rumah: document.getElementById('shBlok').value.toUpperCase(), status_hipam: document.getElementById('shStatus').value });
+  const id = getSplitBlok('shBlokL', 'shBlokN');
+  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
+  const res = await api({ action: 'updateStatusHipam', id_admin: SESSION.id_admin, id_rumah: id, status_hipam: document.getElementById('shStatus').value });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function approveWarga(id_tiket, status) {
@@ -320,6 +456,13 @@ async function handleUpdateTarifHipam(e) {
 }
 async function handleSubmitPengumuman(e) {
   e.preventDefault();
-  const res = await api({ action: 'submitPengumuman', id_admin: SESSION.id_admin, judul: document.getElementById('pgJudul').value, kategori: document.getElementById('pgKat').value, isi: document.getElementById('pgIsi').value });
+  const res = await api({
+    action: 'submitPengumuman',
+    id_admin: SESSION.id_admin,
+    judul: document.getElementById('pgJudul').value,
+    kategori: document.getElementById('pgKat').value,
+    berlaku_sampai: document.getElementById('pgSampai').value,
+    isi: document.getElementById('pgIsi').value
+  });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
