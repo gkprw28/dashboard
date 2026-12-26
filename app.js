@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v15.2 (Responsive Admin + Notifikasi Badge per Role)
+ * Versi: v15.3 (Auto Image Compress + Responsive Admin + Notifikasi Badge per Role)
  * Fitur:
  * - Split Blok Input A-I + "-" + 2 digit angka dengan Auto-Jump & Backspace back
  * - Fix deteksi ?rewe=28 (support search query & hash fallback)
@@ -11,6 +11,7 @@
  * - Auto Form Focus Blur (Spotlight Effect) saat user sedang mengisi form
  * - Notifikasi Badge Otomatis di Tab Admin (Approval & Tiket/Update Warga) sesuai Role Admin
  * - Mobile Responsive Action Bar & Cards di laman Admin
+ * - Auto Compress & Resize Gambar via HTML5 Canvas (max 1280px, JPEG 0.72) sebelum upload Base64
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -177,11 +178,51 @@ async function api(payload, loaderTitle = 'Memproses Data...', loaderSub = 'Moho
   }
 }
 
-function fileToBase64(file) {
+// ==================== AUTO COMPRESS GAMBAR KE BASE64 ====================
+function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
   return new Promise((resolve, reject) => {
     if (!file) return resolve('');
-    const r = new FileReader();
-    r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file);
+
+    // Non-gambar (misal PDF) langsung dibaca apa adanya
+    if (!file.type || !file.type.startsWith('image/')) {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      return r.readAsDataURL(file);
+    }
+
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => resolve(ev.target.result); // fallback jika gagal decode
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+
+        // Resize proporsional jika melebihi batas maxWidth / maxHeight
+        if (w > maxWidth || h > maxHeight) {
+          const ratio = Math.min(maxWidth / w, maxHeight / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        // Isi background putih supaya gambar transparan (PNG) tidak jadi hitam di JPEG
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        // Ambil yang lebih kecil (jaga-jaga jika gambar asli sudah sangat kecil)
+        resolve(compressed.length < ev.target.result.length ? compressed : ev.target.result);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
   });
 }
 
@@ -280,7 +321,6 @@ function updateAdminBadges() {
   if (!DASH || !SESSION || SESSION.role === 'Warga') return;
   const f = getAdminRoleFlags();
 
-  // 1. Hitung pending transaksi sesuai role
   const pendingTrxList = DASH.pendingTrx || [];
   let approvalCount = 0;
   if (f.isSuper || f.isBend || f.isRT) {
@@ -290,7 +330,6 @@ function updateAdminBadges() {
   }
   setTabBadge('navAApproval', approvalCount, 'bg-danger');
 
-  // 2. Hitung pengajuan tiket / update data warga yang perlu direview
   const tiketList = DASH.tiketList || [];
   const needReviewTiket = tiketList.filter(k => {
     const st = String(k.Status || '').toUpperCase();
@@ -305,7 +344,6 @@ function updateAdminBadges() {
   }).length;
   setTabBadge('navATiket', needReviewTiket, 'bg-warning text-dark');
 
-  // 3. Total notifikasi di KPI Pending (jika ada)
   const kpiPending = document.getElementById('aKpiPending');
   if (kpiPending) kpiPending.textContent = approvalCount;
 }
@@ -339,7 +377,6 @@ async function handleLoginAdmin(e) {
 }
 
 async function loadDashboard() {
-  // Load dashboard TANPA spinner
   const res = await api({ action: 'getDashboard', ...SESSION }, '', '', false);
   if (!res.ok) return toast('error', res.msg || 'Gagal memuat');
   DASH = res;
@@ -541,7 +578,7 @@ async function handleSubmitBayar(e) {
   const res = await api(
     { action: 'submitBayar', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis: document.getElementById('bJenis').value, periode_tagihan: document.getElementById('bPeriode').value, metode: document.getElementById('bMetode').value, nominal: document.getElementById('bNominal').value, keterangan: document.getElementById('bKet').value, foto_base64: await fileToBase64(document.getElementById('bFoto').files[0]) },
     'Mengirim Bukti Bayar...',
-    'Mengunggah foto & menyimpan data.',
+    'Mengompres foto & menyimpan data.',
     true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
@@ -560,13 +597,12 @@ async function handleSubmitTiket(e) {
   const res = await api(
     { action: 'submitTiket', id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis: document.getElementById('tJenis').value, judul: document.getElementById('tJudul').value, deskripsi: document.getElementById('tDesc').value, foto_base64: await fileToBase64(document.getElementById('tFoto').files[0]) },
     'Mengirim Pengajuan...',
-    'Menyimpan laporan / surat ke sistem.',
+    'Mengompres lampiran & menyimpan data.',
     true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function loadMyProfile() {
-  // Load profil TANPA spinner
   const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah }, '', '', false);
   if (!res.ok) return; const p = res.profile;
   document.getElementById('pNama').value = p.nama || ''; document.getElementById('pHp').value = p.no_hp || ''; document.getElementById('pDob').value = p.tgl_lahir || ''; document.getElementById('pStatus').value = p.status_hunian || 'PEMILIK'; document.getElementById('pTglKeluar').value = p.tgl_keluar || '';
@@ -578,7 +614,7 @@ async function handleUpdateWarga(e) {
   const res = await api(
     { action: 'submitUpdateWarga', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, nama: document.getElementById('pNama').value, no_hp: document.getElementById('pHp').value, tgl_lahir: document.getElementById('pDob').value, status_hunian: document.getElementById('pStatus').value, tgl_keluar: document.getElementById('pTglKeluar').value, ktp_base64: await fileToBase64(document.getElementById('pKtp').files[0]), kk_base64: await fileToBase64(document.getElementById('pKk').files[0]) },
     'Mengajukan Perubahan...',
-    'Mengunggah dokumen & menyimpan pengajuan.',
+    'Mengompres dokumen & menyimpan pengajuan.',
     true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
@@ -610,7 +646,7 @@ async function handlePengeluaran(e) {
   const res = await api(
     { action: 'submitPengeluaran', id_admin: SESSION.id_admin, id_cc: document.getElementById('exCC').value, rt: document.getElementById('exRT').value, metode: document.getElementById('exMetode').value, nominal: document.getElementById('exNominal').value, keterangan: document.getElementById('exKet').value, foto_base64: await fileToBase64(document.getElementById('exFoto').files[0]) },
     'Menyimpan Pengeluaran...',
-    'Mengunggah nota & mencatat kas keluar.',
+    'Mengompres nota & mencatat kas keluar.',
     true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
@@ -629,7 +665,7 @@ async function handleInputMeter(e) {
   const res = await api(
     { action: 'inputMeteran', id_admin: SESSION.id_admin, id_rumah: id, rt: b ? b.rt : 'RW 28', meter_awal: document.getElementById('mAwal').value, meter_akhir: document.getElementById('mAkhir').value, kondisi: document.getElementById('mKondisi').value, foto_base64: await fileToBase64(document.getElementById('mFoto').files[0]) },
     'Menyimpan Meteran...',
-    'Mengunggah foto meter & menghitung tagihan.',
+    'Mengompres foto meter & menghitung tagihan.',
     true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
