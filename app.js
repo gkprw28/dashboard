@@ -7,7 +7,7 @@
  * - Preview Total untuk Warga & Admin (semua lampiran gambar/PDF dibuka di tab baru)
  * - Pengumuman Board Full Color (INFO / PENTING / KERJA_BAKTI) + Masa Berlaku / Sisa Hari
  * - Strict RBAC Admin Buttons & Tabs
- * - Global Loading Spinner + Progress Bar di semua proses api() / submit / approve / void / load
+ * - Global Loading Spinner + Progress Bar HANYA saat aksi submit/approve/void/update (tidak muncul saat load/fetch data)
  * - Auto Form Focus Blur (Spotlight Effect) saat user sedang mengisi form
  */
 
@@ -162,16 +162,16 @@ function getSplitBlok(letterId, numId) {
   return `${l}-${n}`;
 }
 
-// Otomatis bungkus semua panggilan API dengan Global Loader
-async function api(payload, loaderTitle = 'Memproses Data...', loaderSub = 'Mohon tunggu, jangan klik menu lain.') {
-  showLoader(loaderTitle, loaderSub);
+// Otomatis bungkus panggilan API dengan Global Loader HANYA jika useLoader = true
+async function api(payload, loaderTitle = 'Memproses Data...', loaderSub = 'Mohon tunggu, jangan klik menu lain.', useLoader = true) {
+  if (useLoader) showLoader(loaderTitle, loaderSub);
   try {
     const body = { ...payload };
     if (SESSION) { body._session_role = SESSION.role; body._session_user = SESSION.id_admin || SESSION.id_user || ''; }
     const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     return await res.json();
   } finally {
-    hideLoader();
+    if (useLoader) hideLoader();
   }
 }
 
@@ -195,7 +195,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('topbarSubtitle').textContent = IS_ADMIN_URL ? 'Panel Pengurus & Admin RW 28' : 'Portal Digital Warga RW 28 • Purwosari';
 
   try {
-    const res = await api({ action: 'getBlokList' }, 'Menyiapkan Portal...', 'Memuat daftar blok A–I.');
+    // Load daftar blok di background TANPA spinner
+    const res = await api({ action: 'getBlokList' }, '', '', false);
     if (res.ok) BLOK_LIST = res.list || [];
   } catch (e) {}
 
@@ -261,7 +262,8 @@ async function handleLoginWarga(e) {
   const res = await api(
     { action: 'loginWarga', id_rumah: blok, tgl_lahir: document.getElementById('wDob').value, no_hp: document.getElementById('wHp').value },
     'Memverifikasi Warga...',
-    'Mengecek data blok & tanggal lahir.'
+    'Mengecek data blok & tanggal lahir.',
+    true
   );
   if (!res.ok) return Swal.fire('Gagal', res.msg, 'error');
   saveSession(res.session); enterApp();
@@ -272,14 +274,16 @@ async function handleLoginAdmin(e) {
   const res = await api(
     { action: 'loginAdmin', username: document.getElementById('aUser').value, pin: document.getElementById('aPin').value, token: ADMIN_TOKEN },
     'Memverifikasi Pengurus...',
-    'Mengecek username & PIN akses.'
+    'Mengecek username & PIN akses.',
+    true
   );
   if (!res.ok) return Swal.fire('Gagal', res.msg, 'error');
   saveSession(res.session); enterApp();
 }
 
 async function loadDashboard() {
-  const res = await api({ action: 'getDashboard', ...SESSION }, 'Memuat Dashboard...', 'Mengambil data terbaru dari server.');
+  // Load dashboard TANPA spinner
+  const res = await api({ action: 'getDashboard', ...SESSION }, '', '', false);
   if (!res.ok) return toast('error', res.msg || 'Gagal memuat');
   DASH = res;
   SESSION.role === 'Warga' ? renderWargaDashboard() : renderAdminDashboard();
@@ -479,16 +483,17 @@ async function handleSubmitBayar(e) {
   const res = await api(
     { action: 'submitBayar', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis: document.getElementById('bJenis').value, periode_tagihan: document.getElementById('bPeriode').value, metode: document.getElementById('bMetode').value, nominal: document.getElementById('bNominal').value, keterangan: document.getElementById('bKet').value, foto_base64: await fileToBase64(document.getElementById('bFoto').files[0]) },
     'Mengirim Bukti Bayar...',
-    'Mengunggah foto & menyimpan data.'
+    'Mengunggah foto & menyimpan data.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function cancelTrx(id) {
-  const r = await api({ action: 'cancelTransaksi', id_transaksi: id, id_rumah: SESSION.id_rumah }, 'Membatalkan Transaksi...', 'Mohon tunggu sebentar.');
+  const r = await api({ action: 'cancelTransaksi', id_transaksi: id, id_rumah: SESSION.id_rumah }, 'Membatalkan Transaksi...', 'Mohon tunggu sebentar.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 async function cancelTiket(id) {
-  const r = await api({ action: 'cancelTiket', id_tiket: id, id_rumah: SESSION.id_rumah }, 'Membatalkan Pengajuan...', 'Mohon tunggu sebentar.');
+  const r = await api({ action: 'cancelTiket', id_tiket: id, id_rumah: SESSION.id_rumah }, 'Membatalkan Pengajuan...', 'Mohon tunggu sebentar.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 
@@ -497,12 +502,14 @@ async function handleSubmitTiket(e) {
   const res = await api(
     { action: 'submitTiket', id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis: document.getElementById('tJenis').value, judul: document.getElementById('tJudul').value, deskripsi: document.getElementById('tDesc').value, foto_base64: await fileToBase64(document.getElementById('tFoto').files[0]) },
     'Mengirim Pengajuan...',
-    'Menyimpan laporan / surat ke sistem.'
+    'Menyimpan laporan / surat ke sistem.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function loadMyProfile() {
-  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah }, 'Memuat Profil...', 'Mengambil data rumah Anda.');
+  // Load profil TANPA spinner
+  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah }, '', '', false);
   if (!res.ok) return; const p = res.profile;
   document.getElementById('pNama').value = p.nama || ''; document.getElementById('pHp').value = p.no_hp || ''; document.getElementById('pDob').value = p.tgl_lahir || ''; document.getElementById('pStatus').value = p.status_hunian || 'PEMILIK'; document.getElementById('pTglKeluar').value = p.tgl_keluar || '';
   document.getElementById('pDocStatus').textContent = `KTP: ${p.has_ktp ? '✓' : '✗'} • KK: ${p.has_kk ? '✓' : '✗'}`; toggleTglKeluar();
@@ -513,18 +520,19 @@ async function handleUpdateWarga(e) {
   const res = await api(
     { action: 'submitUpdateWarga', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, nama: document.getElementById('pNama').value, no_hp: document.getElementById('pHp').value, tgl_lahir: document.getElementById('pDob').value, status_hunian: document.getElementById('pStatus').value, tgl_keluar: document.getElementById('pTglKeluar').value, ktp_base64: await fileToBase64(document.getElementById('pKtp').files[0]), kk_base64: await fileToBase64(document.getElementById('pKk').files[0]) },
     'Mengajukan Perubahan...',
-    'Mengunggah dokumen & menyimpan pengajuan.'
+    'Mengunggah dokumen & menyimpan pengajuan.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
 }
 async function verifTrx(id, status) {
   let catatan = ''; if (status === 'REJECTED') { const { value } = await Swal.fire({ title: 'Alasan Penolakan', input: 'text', showCancelButton: true }); if (value === undefined) return; catatan = value; }
-  const r = await api({ action: 'verifTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, status, catatan }, status === 'APPROVED' ? 'Menyetujui Pembayaran...' : 'Menolak Pembayaran...', 'Memperbarui status & saldo kas.');
+  const r = await api({ action: 'verifTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, status, catatan }, status === 'APPROVED' ? 'Menyetujui Pembayaran...' : 'Menolak Pembayaran...', 'Memperbarui status & saldo kas.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 async function voidTrx(id) {
   const { value: alasan } = await Swal.fire({ title: 'Alasan Void Transaksi', input: 'text', showCancelButton: true }); if (!alasan) return;
-  const r = await api({ action: 'voidTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, alasan }, 'Membatalkan (Void)...', 'Memperbarui pembukuan kas.');
+  const r = await api({ action: 'voidTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, alasan }, 'Membatalkan (Void)...', 'Memperbarui pembukuan kas.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 async function handleBayarTunai(e) {
@@ -534,7 +542,8 @@ async function handleBayarTunai(e) {
   const res = await api(
     { action: 'submitBayarTunai', id_admin: SESSION.id_admin, id_rumah: blok, jenis: document.getElementById('tnJenis').value, periode_tagihan: document.getElementById('tnPeriode').value, nominal: document.getElementById('tnNominal').value, keterangan: document.getElementById('tnKet').value, foto_base64: await fileToBase64(document.getElementById('tnFoto').files[0]) },
     'Menyimpan Bayar Tunai...',
-    'Auto-approve & memperbarui saldo.'
+    'Auto-approve & memperbarui saldo.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -543,7 +552,8 @@ async function handlePengeluaran(e) {
   const res = await api(
     { action: 'submitPengeluaran', id_admin: SESSION.id_admin, id_cc: document.getElementById('exCC').value, rt: document.getElementById('exRT').value, metode: document.getElementById('exMetode').value, nominal: document.getElementById('exNominal').value, keterangan: document.getElementById('exKet').value, foto_base64: await fileToBase64(document.getElementById('exFoto').files[0]) },
     'Menyimpan Pengeluaran...',
-    'Mengunggah nota & mencatat kas keluar.'
+    'Mengunggah nota & mencatat kas keluar.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -561,7 +571,8 @@ async function handleInputMeter(e) {
   const res = await api(
     { action: 'inputMeteran', id_admin: SESSION.id_admin, id_rumah: id, rt: b ? b.rt : 'RW 28', meter_awal: document.getElementById('mAwal').value, meter_akhir: document.getElementById('mAkhir').value, kondisi: document.getElementById('mKondisi').value, foto_base64: await fileToBase64(document.getElementById('mFoto').files[0]) },
     'Menyimpan Meteran...',
-    'Mengunggah foto meter & menghitung tagihan.'
+    'Mengunggah foto meter & menghitung tagihan.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -572,12 +583,13 @@ async function handleStatusHipam(e) {
   const res = await api(
     { action: 'updateStatusHipam', id_admin: SESSION.id_admin, id_rumah: id, status_hipam: document.getElementById('shStatus').value },
     'Memperbarui Status HIPAM...',
-    'Mohon tunggu sebentar.'
+    'Mohon tunggu sebentar.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 async function approveWarga(id_tiket, status) {
-  const r = await api({ action: 'approveUpdateWarga', id_admin: SESSION.id_admin, id_tiket, status }, status === 'APPROVED' ? 'Menyetujui Data Warga...' : 'Menolak Perubahan...', 'Memperbarui database penghuni.');
+  const r = await api({ action: 'approveUpdateWarga', id_admin: SESSION.id_admin, id_tiket, status }, status === 'APPROVED' ? 'Menyetujui Data Warga...' : 'Menolak Perubahan...', 'Memperbarui database penghuni.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 async function promptUpdateTiket(id_tiket) {
@@ -587,7 +599,7 @@ async function promptUpdateTiket(id_tiket) {
     preConfirm: () => ({ status: document.getElementById('swSt').value, no_surat: document.getElementById('swNo').value, catatan: document.getElementById('swCat').value })
   });
   if (!form) return;
-  const r = await api({ action: 'updateTiket', id_tiket, ...form }, 'Memperbarui Tiket...', 'Mohon tunggu sebentar.');
+  const r = await api({ action: 'updateTiket', id_tiket, ...form }, 'Memperbarui Tiket...', 'Mohon tunggu sebentar.', true);
   toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
 }
 async function handleSubmitProject(e) {
@@ -595,7 +607,8 @@ async function handleSubmitProject(e) {
   const res = await api(
     { action: 'submitProject', nama: document.getElementById('prNama').value, rt_scope: document.getElementById('prScope').value, est_anggaran: document.getElementById('prEst').value, pic: document.getElementById('prPic').value },
     'Menyimpan Project...',
-    'Mohon tunggu sebentar.'
+    'Mohon tunggu sebentar.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -604,7 +617,8 @@ async function handleUpdateTarif(e) {
   const res = await api(
     { action: 'updateMasterTarif', id_admin: SESSION.id_admin, nominal_rp: document.getElementById('trNominal').value, berlaku_mulai: document.getElementById('trMulai').value, keterangan: document.getElementById('trKet').value },
     'Memperbarui Tarif RT...',
-    'Mohon tunggu sebentar.'
+    'Mohon tunggu sebentar.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -613,7 +627,8 @@ async function handleUpdateTarifHipam(e) {
   const res = await api(
     { action: 'updateMasterTarifHipam', id_admin: SESSION.id_admin, biaya_beban_rp: document.getElementById('thBeban').value, tarif_per_m3_rp: document.getElementById('thPerM3').value, berlaku_mulai: document.getElementById('thMulai').value, keterangan: document.getElementById('thKet').value },
     'Memperbarui Tarif HIPAM...',
-    'Mohon tunggu sebentar.'
+    'Mohon tunggu sebentar.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -629,7 +644,8 @@ async function handleSubmitPengumuman(e) {
       isi: document.getElementById('pgIsi').value
     },
     'Mempublikasikan Pengumuman...',
-    'Menyimpan ke papan pengumuman warga.'
+    'Menyimpan ke papan pengumuman warga.',
+    true
   );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
