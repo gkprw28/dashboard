@@ -8,7 +8,7 @@
  */
 
 // GANTI dengan URL Web App Google Apps Script kamu
-const API_URL = 'https://script.google.com/macros/s/AKfycbz-REPLACE-WITH-YOUR-DEPLOYMENT-ID/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
 const ADMIN_TOKEN = '28';
 
 // Deteksi apakah tab ini dibuka sebagai mode Admin (via query ?rewe=28)
