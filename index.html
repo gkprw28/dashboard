@@ -77,7 +77,7 @@
     .kpi-val { font-size: 1.4rem; font-weight: 800; }
     .kpi-label { font-size: 0.74rem; opacity: 0.92; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
 
-    /* SPLIT INPUT BLOK A-G + "-" + 2 DIGIT */
+    /* SPLIT INPUT BLOK A-I + "-" + 2 DIGIT */
     .blok-split {
       display: flex;
       align-items: center;
@@ -182,7 +182,7 @@
 </head>
 <body>
 
-  <!-- Datalist Huruf Blok A-G -->
+  <!-- Datalist Huruf Blok A-I -->
   <datalist id="blokLetters">
     <option value="A"></option>
     <option value="B"></option>
@@ -191,6 +191,8 @@
     <option value="E"></option>
     <option value="F"></option>
     <option value="G"></option>
+    <option value="H"></option>
+    <option value="I"></option>
   </datalist>
 
   <!-- TOPBAR -->
@@ -213,7 +215,7 @@
 
   <div class="container" style="max-width: 1140px;">
 
-    <!-- LOGIN WARGA (SPLIT BLOK A-G - 2 DIGIT + AUTO JUMP) -->
+    <!-- LOGIN WARGA (SPLIT BLOK A-I - 2 DIGIT + AUTO JUMP) -->
     <div id="viewLoginWarga" class="mx-auto" style="max-width: 450px;">
       <div class="card-app">
         <div class="card-app-header bg-white">
@@ -221,7 +223,7 @@
           <span class="badge bg-success-subtle text-success rounded-pill">RW 28</span>
         </div>
         <div class="card-app-body">
-          <p class="text-muted small mb-3">Ketik atau pilih huruf blok <strong>A–G</strong>, lalu 2 digit nomor rumah. Kursor otomatis lompat ke kolom berikutnya.</p>
+          <p class="text-muted small mb-3">Ketik atau pilih huruf blok <strong>A–I</strong>, lalu 2 digit nomor rumah. Kursor otomatis lompat ke kolom berikutnya.</p>
           <form onsubmit="handleLoginWarga(event)">
             <div class="mb-3">
               <label class="form-label small fw-semibold">Blok & Nomor Rumah</label>
@@ -397,7 +399,7 @@
               <form onsubmit="handleBayarTunai(event)">
                 <div class="row g-3">
                   <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Blok (A-G) - Nomor</label>
+                    <label class="form-label small fw-semibold">Blok (A-I) - Nomor</label>
                     <div class="blok-split">
                       <input type="text" list="blokLetters" id="tnBlokL" class="blok-letter" maxlength="1" placeholder="A" autocomplete="off" required oninput="handleBlokLetterInput(this, 'tnBlokN')" />
                       <span class="blok-sep">-</span>
@@ -444,7 +446,7 @@
               <form onsubmit="handleInputMeter(event)">
                 <div class="row g-3">
                   <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Blok (A-G) - Nomor</label>
+                    <label class="form-label small fw-semibold">Blok (A-I) - Nomor</label>
                     <div class="blok-split">
                       <input type="text" list="blokLetters" id="mBlokL" class="blok-letter" maxlength="1" placeholder="A" autocomplete="off" required oninput="handleBlokLetterInput(this, 'mBlokN'); syncMeterAwal();" />
                       <span class="blok-sep">-</span>
@@ -465,7 +467,7 @@
             <div class="card-app-body">
               <form onsubmit="handleStatusHipam(event)" class="row g-3 align-items-end">
                 <div class="col-md-5">
-                  <label class="form-label small fw-semibold">Blok (A-G) - Nomor</label>
+                  <label class="form-label small fw-semibold">Blok (A-I) - Nomor</label>
                   <div class="blok-split">
                     <input type="text" list="blokLetters" id="shBlokL" class="blok-letter" maxlength="1" placeholder="A" autocomplete="off" required oninput="handleBlokLetterInput(this, 'shBlokN')" />
                     <span class="blok-sep">-</span>

@@ -1,18 +1,22 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v15.0
+ * Versi: v15.1 (TXT Notepad Ready)
  * Fitur:
- * - Split Blok Input A-G + "-" + 2 digit angka dengan Auto-Jump & Backspace back
+ * - Split Blok Input A-I + "-" + 2 digit angka dengan Auto-Jump & Backspace back
+ * - Fix deteksi ?rewe=28 (support search query & hash fallback)
  * - Preview Total untuk Warga & Admin (semua lampiran gambar/PDF dibuka di tab baru)
  * - Pengumuman Board Full Color (INFO / PENTING / KERJA_BAKTI) + Masa Berlaku / Sisa Hari
  * - Strict RBAC Admin Buttons & Tabs
  */
 
-const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz-REPLACE-WITH-YOUR-DEPLOYMENT-ID/exec';
 const ADMIN_TOKEN = '28';
 
 const urlParams = new URLSearchParams(window.location.search);
-const IS_ADMIN_URL = urlParams.get('rewe') === ADMIN_TOKEN;
+const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+const hashParams = new URLSearchParams(hashQuery);
+const reweToken = (urlParams.get('rewe') || hashParams.get('rewe') || '').trim();
+const IS_ADMIN_URL = reweToken === ADMIN_TOKEN;
 const SESSION_KEY = IS_ADMIN_URL ? 'gk_session_admin_v15' : 'gk_session_warga_v15';
 
 let SESSION = null;
@@ -26,9 +30,9 @@ function rp(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
 function showEl(id, show) { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !show); }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
 
-// ==================== SPLIT BLOK INPUT (A-G + 2 DIGIT + AUTO JUMP) ====================
+// ==================== SPLIT BLOK INPUT (A-I + 2 DIGIT + AUTO JUMP) ====================
 function handleBlokLetterInput(el, nextId) {
-  let v = el.value.toUpperCase().replace(/[^A-G]/g, '');
+  let v = el.value.toUpperCase().replace(/[^A-I]/g, '');
   el.value = v.slice(0, 1);
   if (el.value.length === 1 && nextId) {
     const nxt = document.getElementById(nextId);
@@ -55,7 +59,7 @@ function handleBlokNumKeydown(e, prevId) {
 function getSplitBlok(letterId, numId) {
   const l = (document.getElementById(letterId)?.value || '').trim().toUpperCase();
   const n = (document.getElementById(numId)?.value || '').trim();
-  if (!/^[A-G]$/.test(l) || !/^\d{2}$/.test(n)) return '';
+  if (!/^[A-I]$/.test(l) || !/^\d{2}$/.test(n)) return '';
   return `${l}-${n}`;
 }
 
@@ -148,7 +152,7 @@ function logout() { clearSession(); showLoginScreen(); }
 async function handleLoginWarga(e) {
   e.preventDefault();
   const blok = getSplitBlok('wBlokL', 'wBlokN');
-  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka (contoh: A-01).', 'warning');
+  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka (contoh: A-01).', 'warning');
   Swal.fire({ title: 'Memverifikasi...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
   const res = await api({ action: 'loginWarga', id_rumah: blok, tgl_lahir: document.getElementById('wDob').value, no_hp: document.getElementById('wHp').value });
   Swal.close();
@@ -397,7 +401,7 @@ async function voidTrx(id) {
 async function handleBayarTunai(e) {
   e.preventDefault();
   const blok = getSplitBlok('tnBlokL', 'tnBlokN');
-  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
+  if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka.', 'warning');
   const res = await api({ action: 'submitBayarTunai', id_admin: SESSION.id_admin, id_rumah: blok, jenis: document.getElementById('tnJenis').value, periode_tagihan: document.getElementById('tnPeriode').value, nominal: document.getElementById('tnNominal').value, keterangan: document.getElementById('tnKet').value, foto_base64: await fileToBase64(document.getElementById('tnFoto').files[0]) });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
@@ -415,7 +419,7 @@ function syncMeterAwal() {
 async function handleInputMeter(e) {
   e.preventDefault();
   const id = getSplitBlok('mBlokL', 'mBlokN');
-  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
+  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka.', 'warning');
   const b = BLOK_LIST.find(x => String(x.id).toUpperCase() === id);
   const res = await api({ action: 'inputMeteran', id_admin: SESSION.id_admin, id_rumah: id, rt: b ? b.rt : 'RW 28', meter_awal: document.getElementById('mAwal').value, meter_akhir: document.getElementById('mAkhir').value, kondisi: document.getElementById('mKondisi').value, foto_base64: await fileToBase64(document.getElementById('mFoto').files[0]) });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
@@ -423,7 +427,7 @@ async function handleInputMeter(e) {
 async function handleStatusHipam(e) {
   e.preventDefault();
   const id = getSplitBlok('shBlokL', 'shBlokN');
-  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–G dan 2 digit angka.', 'warning');
+  if (!id) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka.', 'warning');
   const res = await api({ action: 'updateStatusHipam', id_admin: SESSION.id_admin, id_rumah: id, status_hipam: document.getElementById('shStatus').value });
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
 }
