@@ -149,7 +149,7 @@
     .nav-pills.nav-tabs-center {
       display: flex;
       flex-wrap: nowrap;
-      justify-content: center;
+      justify-content: safe center;
       align-items: center;
       gap: 8px;
       overflow-x: auto;
@@ -261,7 +261,7 @@
         width: 82px;
         font-size: 1.05rem;
       }
-      /* Menu tab di HP: flex-start agar item kiri tidak kepotong saat di-scroll */
+      /* Menu tab di HP: rata tengah saat muat, aman di-scroll saat kebanyakan */
       .nav-pills.nav-tabs-center {
         gap: 8px;
         justify-content: safe center;
@@ -404,7 +404,7 @@
 
   <div class="container" style="max-width: 1140px;">
 
-    <!-- LOGIN WARGA (SPLIT BLOK A-I - 2 DIGIT + AUTO JUMP) -->
+    <!-- LOGIN WARGA (SPLIT BLOK A-I - 2 DIGIT + AUTO JUMP + PASSWORD DOB) -->
     <div id="viewLoginWarga" class="mx-auto" style="max-width: 450px;">
       <div class="card-app">
         <div class="card-app-header bg-white">
@@ -414,6 +414,11 @@
         <div class="card-app-body">
           <p class="text-muted small mb-3">Ketik atau pilih huruf blok <strong>A–I</strong>, lalu 2 digit nomor rumah. Kursor otomatis lompat ke kolom berikutnya.</p>
           <form onsubmit="handleLoginWarga(event)">
+            <!-- Hidden username untuk trigger Save Password browser -->
+            <input type="text" id="wBlokFull" name="username" autocomplete="username"
+              tabindex="-1" aria-hidden="true"
+              style="position:absolute;opacity:0;pointer-events:none;height:0;width:0;" />
+
             <div class="mb-3">
               <label class="form-label small fw-semibold">Blok & Nomor Rumah</label>
               <div class="blok-split">
@@ -425,8 +430,17 @@
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Tanggal Lahir</label>
-              <input type="date" class="form-control" id="wDob" required />
+              <label class="form-label small fw-semibold">Password (Tanggal Lahir: DD-MM-YYYY)</label>
+              <div class="input-group">
+                <input type="password" inputmode="numeric" id="wDob" name="password"
+                  class="form-control" maxlength="10" placeholder="DD-MM-YYYY"
+                  autocomplete="current-password" required
+                  oninput="maskDobPassword(this)" />
+                <button class="btn btn-outline-secondary" type="button" onclick="toggleDobVisibility()" title="Lihat/Sembunyikan">
+                  <i class="bi bi-eye" id="iconToggleDob"></i>
+                </button>
+              </div>
+              <div class="form-text small">Contoh: 06081998 otomatis menjadi 06-08-1998.</div>
             </div>
             <div class="mb-3">
               <label class="form-label small fw-semibold">No. HP / WhatsApp (Opsional)</label>

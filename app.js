@@ -1,8 +1,10 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v15.3 (Auto Image Compress + Responsive Admin + Notifikasi Badge per Role)
+ * Versi: v15.4 (Login Password DOB + Auto Save Password + Persistent Session localStorage)
  * Fitur:
  * - Split Blok Input A-I + "-" + 2 digit angka dengan Auto-Jump & Backspace back
+ * - Login Warga: Password Tanggal Lahir (DD-MM-YYYY) + Show/Hide + Auto Save Password Browser
+ * - Persistent Login Session pakai localStorage (tetap login walau browser ditutup)
  * - Fix deteksi ?rewe=28 (support search query & hash fallback)
  * - Preview Total untuk Warga & Admin (semua lampiran gambar/PDF dibuka di tab baru)
  * - Pengumuman Board Full Color (INFO / PENTING / KERJA_BAKTI) + Masa Berlaku / Sisa Hari
@@ -28,9 +30,10 @@ let SESSION = null;
 let BLOK_LIST = [];
 let DASH = null;
 
-function getStoredSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } }
-function saveSession(obj) { SESSION = obj; sessionStorage.setItem(SESSION_KEY, JSON.stringify(obj)); }
-function clearSession() { SESSION = null; sessionStorage.removeItem(SESSION_KEY); }
+// Gunakan localStorage agar session tetap awet walau browser/tab ditutup
+function getStoredSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } }
+function saveSession(obj) { SESSION = obj; localStorage.setItem(SESSION_KEY, JSON.stringify(obj)); }
+function clearSession() { SESSION = null; localStorage.removeItem(SESSION_KEY); }
 function rp(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
 function showEl(id, show) { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !show); }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
@@ -136,6 +139,7 @@ function hideLoader() {
 function handleBlokLetterInput(el, nextId) {
   let v = el.value.toUpperCase().replace(/[^A-I]/g, '');
   el.value = v.slice(0, 1);
+  if (el.id === 'wBlokL') syncHiddenUsername();
   if (el.value.length === 1 && nextId) {
     const nxt = document.getElementById(nextId);
     if (nxt) nxt.focus();
@@ -145,6 +149,7 @@ function handleBlokLetterInput(el, nextId) {
 function handleBlokNumInput(el, nextId) {
   let v = el.value.replace(/\D/g, '');
   el.value = v.slice(0, 2);
+  if (el.id === 'wBlokN') syncHiddenUsername();
   if (el.value.length === 2 && nextId) {
     const nxt = document.getElementById(nextId);
     if (nxt) nxt.focus();
@@ -158,11 +163,35 @@ function handleBlokNumKeydown(e, prevId) {
   }
 }
 
+function syncHiddenUsername() {
+  const fullEl = document.getElementById('wBlokFull');
+  if (!fullEl) return;
+  const blok = getSplitBlok('wBlokL', 'wBlokN');
+  fullEl.value = blok || '';
+}
+
 function getSplitBlok(letterId, numId) {
   const l = (document.getElementById(letterId)?.value || '').trim().toUpperCase();
   const n = (document.getElementById(numId)?.value || '').trim();
   if (!/^[A-I]$/.test(l) || !/^\d{2}$/.test(n)) return '';
   return `${l}-${n}`;
+}
+
+// ==================== PASSWORD TANGGAL LAHIR (DD-MM-YYYY MASK) ====================
+function maskDobPassword(el) {
+  let d = el.value.replace(/\D/g, '').slice(0, 8);
+  if (d.length > 4) el.value = `${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}`;
+  else if (d.length > 2) el.value = `${d.slice(0, 2)}-${d.slice(2)}`;
+  else el.value = d;
+}
+
+function toggleDobVisibility() {
+  const inp = document.getElementById('wDob');
+  const ico = document.getElementById('iconToggleDob');
+  if (!inp) return;
+  const isPwd = inp.type === 'password';
+  inp.type = isPwd ? 'text' : 'password';
+  if (ico) ico.className = isPwd ? 'bi bi-eye-slash' : 'bi bi-eye';
 }
 
 // Otomatis bungkus panggilan API dengan Global Loader HANYA jika useLoader = true
@@ -354,8 +383,16 @@ async function handleLoginWarga(e) {
   e.preventDefault();
   const blok = getSplitBlok('wBlokL', 'wBlokN');
   if (!blok) return Swal.fire('Format Salah', 'Pilih/ketik blok A–I dan 2 digit angka (contoh: A-01).', 'warning');
+
+  const rawDob = (document.getElementById('wDob').value || '').trim();
+  const m = rawDob.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!m) return Swal.fire('Format Salah', 'Masukkan tanggal lahir 8 digit (DD-MM-YYYY), contoh: 06081998.', 'warning');
+  const dobIso = `${m[3]}-${m[2]}-${m[1]}`;
+
+  syncHiddenUsername();
+
   const res = await api(
-    { action: 'loginWarga', id_rumah: blok, tgl_lahir: document.getElementById('wDob').value, no_hp: document.getElementById('wHp').value },
+    { action: 'loginWarga', id_rumah: blok, tgl_lahir: dobIso, no_hp: document.getElementById('wHp').value },
     'Memverifikasi Warga...',
     'Mengecek data blok & tanggal lahir.',
     true
