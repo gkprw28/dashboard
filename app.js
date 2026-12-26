@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v15.5 (Single Input Blok X-## + Login Password DOB + Auto Save Password + localStorage)
+ * Versi: v15.6 (Konfirmasi Project Selesai + Parkir Sisa Dana ke CC-P + Single Input Blok X-## + Password DOB + localStorage)
  * Fitur:
  * - Login Warga: Input tunggal Blok X-## (auto-masking A-I + 2 digit) sebagai username native browser
  * - Login Warga: Password Tanggal Lahir (DD-MM-YYYY) + Show/Hide + Auto Save Password Browser
@@ -15,6 +15,7 @@
  * - Notifikasi Badge Otomatis di Tab Admin (Approval & Tiket/Update Warga) sesuai Role Admin
  * - Mobile Responsive Action Bar & Cards di laman Admin
  * - Auto Compress & Resize Gambar via HTML5 Canvas (max 1280px, JPEG 0.72) sebelum upload Base64
+ * - Tutup Project dengan tombol "Project Selesai" + konfirmasi admin + parkir sisa (Dana Aktual - Realisasi) ke CC-P
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -222,7 +223,6 @@ function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
   return new Promise((resolve, reject) => {
     if (!file) return resolve('');
 
-    // Non-gambar (misal PDF) langsung dibaca apa adanya
     if (!file.type || !file.type.startsWith('image/')) {
       const r = new FileReader();
       r.onload = () => resolve(r.result);
@@ -234,12 +234,11 @@ function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
     reader.onerror = reject;
     reader.onload = (ev) => {
       const img = new Image();
-      img.onerror = () => resolve(ev.target.result); // fallback jika gagal decode
+      img.onerror = () => resolve(ev.target.result);
       img.onload = () => {
         let w = img.width;
         let h = img.height;
 
-        // Resize proporsional jika melebihi batas maxWidth / maxHeight
         if (w > maxWidth || h > maxHeight) {
           const ratio = Math.min(maxWidth / w, maxHeight / h);
           w = Math.round(w * ratio);
@@ -250,13 +249,11 @@ function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-        // Isi background putih supaya gambar transparan (PNG) tidak jadi hitam di JPEG
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
 
         const compressed = canvas.toDataURL('image/jpeg', quality);
-        // Ambil yang lebih kecil (jaga-jaga jika gambar asli sudah sangat kecil)
         resolve(compressed.length < ev.target.result.length ? compressed : ev.target.result);
       };
       img.src = ev.target.result;
@@ -277,7 +274,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('topbarSubtitle').textContent = IS_ADMIN_URL ? 'Panel Pengurus & Admin RW 28' : 'Portal Digital Warga RW 28 • Purwosari';
 
   try {
-    // Load daftar blok di background TANPA spinner
     const res = await api({ action: 'getBlokList' }, '', '', false);
     if (res.ok) BLOK_LIST = res.list || [];
   } catch (e) {}
@@ -604,9 +600,91 @@ function openPreviewTiket(id, isAdmin) {
   showModalPreview('<i class="bi bi-file-earmark-text me-2"></i>Preview Tiket / Pengajuan', html, footer);
 }
 
+// ==================== PROJECT, KONFIRMASI SELESAI & SISA DANA KE CC-P ====================
 function renderProjects() {
   const list = DASH.projectList || [];
-  document.getElementById('listProjects').innerHTML = list.length ? list.map(p => `<div class="list-item-card"><div class="d-flex flex-column flex-sm-row justify-content-between gap-2"><div><div class="fw-bold">${p.Nama_Project} (${p.RT_Scope})</div><div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC}</div></div><div class="text-start text-sm-end"><div class="small text-muted">Est: ${rp(p.Est_Anggaran_Rp)}</div><div class="fw-bold text-success">Real: ${rp(p.Realisasi_Rp)}</div></div></div></div>`).join('') : '<div class="text-muted small">Belum ada project.</div>';
+  const f = getAdminRoleFlags();
+  const canClose = f.isSuper || f.isBend || f.isRT;
+
+  document.getElementById('listProjects').innerHTML = list.length ? list.map(p => {
+    const isDone = String(p.Status || '').toUpperCase() === 'SELESAI';
+    const est = Number(p.Est_Anggaran_Rp || 0);
+    const real = Number(p.Realisasi_Rp || 0);
+    const safeNama = String(p.Nama_Project || '').replace(/'/g, "\\'");
+    return `<div class="list-item-card">
+      <div class="d-flex flex-column flex-sm-row justify-content-between gap-2">
+        <div>
+          <div class="fw-bold">${p.Nama_Project} (${p.RT_Scope}) ${isDone ? '<span class="badge bg-secondary rounded-pill ms-1">SELESAI</span>' : '<span class="badge bg-success-subtle text-success rounded-pill ms-1">AKTIF</span>'}</div>
+          <div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC}</div>
+          ${p.Keterangan ? `<div class="small text-muted mt-1">${p.Keterangan}</div>` : ''}
+        </div>
+        <div class="text-start text-sm-end">
+          <div class="small text-muted">Est: ${rp(est)}</div>
+          <div class="fw-bold text-success">Real: ${rp(real)}</div>
+          ${(!isDone && canClose) ? `<button class="btn btn-sm btn-outline-primary rounded-pill mt-2" onclick="promptTutupProject('${p.ID_Project}', '${safeNama}', ${est}, ${real})"><i class="bi bi-check2-circle me-1"></i>Project Selesai</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada project.</div>';
+}
+
+async function promptTutupProject(id_project, nama, est, real) {
+  const { value: form } = await Swal.fire({
+    title: 'Konfirmasi Project Selesai',
+    html: `
+      <div class="text-start small mb-2">
+        <strong>${nama}</strong> (${id_project})<br/>
+        Realisasi Tercatat: <strong>${rp(real)}</strong>
+      </div>
+      <div class="text-start mb-2">
+        <label class="form-label small fw-semibold mb-1">Dana Aktual yang Tersedia / Cair (Rp)</label>
+        <input type="number" id="swDanaAktual" class="form-control" value="${est}" min="0" />
+        <div class="form-text small">Sisa = Dana Aktual − Realisasi (${rp(real)})</div>
+      </div>
+      <div class="text-start mb-2">
+        <label class="form-label small fw-semibold mb-1">Metode / Rekening Parkir Sisa ke CC-P</label>
+        <select id="swMetodeSisa" class="form-select">
+          <option value="TRANSFER">TRANSFER</option>
+          <option value="CASH">CASH</option>
+        </select>
+      </div>
+      <div class="form-check text-start mt-2">
+        <input class="form-check-input" type="checkbox" id="swKonfirmSelesai">
+        <label class="form-check-label small fw-semibold" for="swKonfirmSelesai">
+          Saya konfirmasi project ini sudah SELESAI & sisa dana diparkir ke CC-P.
+        </label>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Konfirmasi Selesai',
+    preConfirm: () => {
+      if (!document.getElementById('swKonfirmSelesai').checked) {
+        Swal.showValidationMessage('Centang konfirmasi project selesai terlebih dahulu.');
+        return false;
+      }
+      return {
+        dana_aktual: Number(document.getElementById('swDanaAktual').value || 0),
+        metode: document.getElementById('swMetodeSisa').value
+      };
+    }
+  });
+  if (!form) return;
+
+  const r = await api(
+    {
+      action: 'tutupProjectSisa',
+      id_admin: SESSION.id_admin,
+      id_project,
+      dana_aktual: form.dana_aktual,
+      metode: form.metode,
+      konfirmasi_selesai: true
+    },
+    'Menutup Project...',
+    'Mengonfirmasi selesai & memarkir sisa dana ke CC-P.',
+    true
+  );
+  Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error');
+  if (r.ok) loadDashboard();
 }
 
 function renderRekapWarga() {
