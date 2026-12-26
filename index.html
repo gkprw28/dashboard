@@ -60,7 +60,11 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
+    }
+    .card-app-header .header-filter {
+      width: 100%;
+      max-width: 240px;
     }
     .card-app-body { padding: 18px; }
     .kpi-card {
@@ -141,7 +145,7 @@
       pointer-events: none;
     }
 
-    /* MENU TAB RATA TENGAH (PC & HP) */
+    /* MENU TAB RATA TENGAH (PC) & SWIPE RAPI (HP) */
     .nav-pills.nav-tabs-center {
       display: flex;
       flex-wrap: nowrap;
@@ -149,14 +153,16 @@
       align-items: center;
       gap: 8px;
       overflow-x: auto;
-      padding: 6px 4px;
+      padding: 10px 6px 8px;
       scrollbar-width: none;
       -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
     }
     .nav-pills.nav-tabs-center::-webkit-scrollbar {
       display: none;
     }
     .nav-pills .nav-link {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -179,6 +185,13 @@
       color: #fff;
       border-color: transparent;
       box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16);
+    }
+
+    /* BADGE NOTIFIKASI DI TAB ADMIN */
+    .nav-pills .nav-link .notif-badge {
+      font-size: 0.68rem;
+      padding: 0.28em 0.55em;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
     }
 
     .btn-brand {
@@ -224,6 +237,9 @@
       .card-app-header {
         padding: 12px 14px;
       }
+      .card-app-header .header-filter {
+        max-width: 100%;
+      }
       .card-app-body {
         padding: 14px;
       }
@@ -245,98 +261,112 @@
         width: 82px;
         font-size: 1.05rem;
       }
-      /* Menu tab di HP: tetap rata tengah & ikon doang */
+      /* Menu tab di HP: flex-start agar item kiri tidak kepotong saat di-scroll */
       .nav-pills.nav-tabs-center {
-        gap: 6px;
-        justify-content: center;
+        gap: 8px;
+        justify-content: flex-start;
+        padding: 12px 4px 8px;
       }
       .nav-pills.nav-tabs-center .nav-link {
-        padding: 10px 12px;
-        min-width: 42px;
-        min-height: 42px;
+        padding: 10px 13px;
+        min-width: 44px;
+        min-height: 44px;
         font-size: 1.05rem;
       }
       .nav-pills.nav-tabs-center .nav-link .tab-label {
         display: none;
       }
+      /* Badge floating di pojok kanan atas ikon saat mode HP */
+      .nav-pills .nav-link .notif-badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        margin-left: 0 !important;
+        font-size: 0.62rem;
+        padding: 0.25em 0.48em;
+        border: 2px solid #fff;
+      }
+      .btn-brand, .btn-danger {
+        width: 100%;
+      }
     }
+
     /* ===== 1. GLOBAL LOADING OVERLAY (SPINNER + PROGRESS BAR) ===== */
-#globalLoader {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  cursor: wait;
-  user-select: none;
-}
-#globalLoader.hidden {
-  display: none !important;
-}
-.loader-box {
-  background: #ffffff;
-  color: #0f172a;
-  width: 100%;
-  max-width: 340px;
-  border-radius: 20px;
-  padding: 26px 24px;
-  text-align: center;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-}
-.loader-progress-wrap {
-  width: 100%;
-  height: 10px;
-  background: #e2e8f0;
-  border-radius: 999px;
-  overflow: hidden;
-  margin-top: 14px;
-}
-.loader-progress-bar {
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #0d9488, #0284c7, #4f46e5);
-  background-size: 200% 100%;
-  transition: width 0.25s ease;
-  animation: progressShimmer 1.2s linear infinite;
-}
-@keyframes progressShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+    #globalLoader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: wait;
+      user-select: none;
+    }
+    #globalLoader.hidden {
+      display: none !important;
+    }
+    .loader-box {
+      background: #ffffff;
+      color: #0f172a;
+      width: 100%;
+      max-width: 340px;
+      border-radius: 20px;
+      padding: 26px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    }
+    .loader-progress-wrap {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+    .loader-progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0d9488, #0284c7, #4f46e5);
+      background-size: 200% 100%;
+      transition: width 0.25s ease;
+      animation: progressShimmer 1.2s linear infinite;
+    }
+    @keyframes progressShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
 
-/* ===== 2. FORM FOCUS BLUR (SPOTLIGHT EFFECT) ===== */
-body.form-focus-active .card-app:not(.is-focused-card),
-body.form-focus-active .hero-warga,
-body.form-focus-active .kpi-card,
-body.form-focus-active .topbar,
-body.form-focus-active #boxPengumumanWarga,
-body.form-focus-active .nav-pills,
-body.form-focus-active .nav-tabs-center {
-  filter: blur(4px);
-  opacity: 0.45;
-  pointer-events: none; /* cegah miss-click ke menu/card lain saat lagi ngisi form */
-  transition: filter 0.25s ease, opacity 0.25s ease;
-}
+    /* ===== 2. FORM FOCUS BLUR (SPOTLIGHT EFFECT) ===== */
+    body.form-focus-active .card-app:not(.is-focused-card),
+    body.form-focus-active .hero-warga,
+    body.form-focus-active .kpi-card,
+    body.form-focus-active .topbar,
+    body.form-focus-active #boxPengumumanWarga,
+    body.form-focus-active .nav-pills,
+    body.form-focus-active .nav-tabs-center {
+      filter: blur(4px);
+      opacity: 0.45;
+      pointer-events: none;
+      transition: filter 0.25s ease, opacity 0.25s ease;
+    }
 
-.card-app.is-focused-card {
-  position: relative;
-  z-index: 1020;
-  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.22);
-  border-color: var(--brand);
-  transform: scale(1.01);
-  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
+    .card-app.is-focused-card {
+      position: relative;
+      z-index: 1020;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.22);
+      border-color: var(--brand);
+      transform: scale(1.01);
+      transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
 
-/* Transisi halus saat blur aktif/lepas */
-.card-app, .hero-warga, .kpi-card, .topbar, #boxPengumumanWarga, .nav-pills, .nav-tabs-center {
-  transition: filter 0.25s ease, opacity 0.25s ease;
-}
+    .card-app, .hero-warga, .kpi-card, .topbar, #boxPengumumanWarga, .nav-pills, .nav-tabs-center {
+      transition: filter 0.25s ease, opacity 0.25s ease;
+    }
   </style>
 </head>
 <body>
@@ -363,7 +393,7 @@ body.form-focus-active .nav-tabs-center {
         </div>
         <div class="small opacity-75" id="topbarSubtitle">Portal Digital Warga RW 28 • Purwosari</div>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="badge bg-light text-dark rounded-pill px-3 py-2 hidden" id="badgeUserRole"></span>
         <button class="btn btn-sm btn-outline-light rounded-pill px-3 hidden" id="btnLogout" onclick="logout()">
           <i class="bi bi-box-arrow-right me-1"></i>Keluar
@@ -551,7 +581,7 @@ body.form-focus-active .nav-tabs-center {
 
       <div class="tab-content">
         <div class="tab-pane fade show active" id="tabAApproval">
-          <div class="card-app"><div class="card-app-header"><span class="fw-bold"><i class="bi bi-hourglass-split me-2 text-warning"></i>Antrean Bukti Bayar (Sesuai Role)</span><input type="text" class="form-control form-control-sm" id="fPendingCari" placeholder="Cari blok / ID..." style="max-width:220px;" oninput="renderPendingTrxList()"/></div><div class="card-app-body" id="listPendingTrx"></div></div>
+          <div class="card-app"><div class="card-app-header"><span class="fw-bold"><i class="bi bi-hourglass-split me-2 text-warning"></i>Antrean Bukti Bayar (Sesuai Role)</span><input type="text" class="form-control form-control-sm header-filter" id="fPendingCari" placeholder="Cari blok / ID..." oninput="renderPendingTrxList()"/></div><div class="card-app-body" id="listPendingTrx"></div></div>
           <div class="card-app" id="boxBayarTunai">
             <div class="card-app-header"><span class="fw-bold"><i class="bi bi-lightning-charge-fill me-2 text-success"></i>Input Tunai 1-Klik</span></div>
             <div class="card-app-body">
@@ -645,7 +675,7 @@ body.form-focus-active .nav-tabs-center {
           <div class="card-app">
             <div class="card-app-header">
               <span class="fw-bold"><i class="bi bi-eye-fill me-2 text-primary"></i>Tiket, Surat & Pengajuan Edit Data</span>
-              <select class="form-select form-select-sm" id="fUpdStatus" style="max-width:200px;" onchange="renderAdminTiket()">
+              <select class="form-select form-select-sm header-filter" id="fUpdStatus" onchange="renderAdminTiket()">
                 <option value="ALL">Semua Status</option>
                 <option value="PENDING_SEKRETARIS">Pending Sekretaris</option>
                 <option value="BARU">Baru</option>
