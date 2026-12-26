@@ -26,6 +26,7 @@
       color: #0f172a;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       padding-bottom: 64px;
+      overflow-x: hidden;
     }
     .topbar {
       background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
@@ -74,7 +75,7 @@
     .kpi-grad-amber { background: linear-gradient(135deg, #f59e0b, #ea580c); }
     .kpi-grad-purple { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
     .kpi-grad-slate { background: linear-gradient(135deg, #334155, #0f172a); }
-    .kpi-val { font-size: 1.4rem; font-weight: 800; }
+    .kpi-val { font-size: 1.4rem; font-weight: 800; line-height: 1.2; word-break: break-word; }
     .kpi-label { font-size: 0.74rem; opacity: 0.92; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
 
     /* SPLIT INPUT BLOK A-I + "-" + 2 DIGIT */
@@ -82,6 +83,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: nowrap;
     }
     .blok-split .blok-letter {
       width: 78px;
@@ -139,23 +141,46 @@
       pointer-events: none;
     }
 
+    /* MENU TAB RATA TENGAH (PC & HP) */
+    .nav-pills.nav-tabs-center {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 4px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .nav-pills.nav-tabs-center::-webkit-scrollbar {
+      display: none;
+    }
     .nav-pills .nav-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       color: #475569;
       font-weight: 600;
-      border-radius: 14px;
-      padding: 9px 14px;
+      border-radius: 999px;
+      padding: 9px 16px;
       font-size: 0.86rem;
       background: #fff;
       border: 1px solid #cbd5e1;
-      margin: 0 6px 8px 0;
-      transition: all 0.2s;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .nav-pills .nav-link:hover {
+      background: #f1f5f9;
     }
     .nav-pills .nav-link.active {
       background: linear-gradient(135deg, var(--brand), var(--brand-2));
       color: #fff;
       border-color: transparent;
-      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16);
     }
+
     .btn-brand {
       background: linear-gradient(135deg, var(--brand), var(--brand-2));
       color: #fff;
@@ -178,72 +203,63 @@
       box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
     }
     .hidden { display: none !important; }
-    /* Container semua tab: selalu rata tengah di PC & HP */
-.nav-tabs-center {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 6px 4px;
-  scrollbar-width: none; /* sembunyikan scrollbar di Firefox */
-}
-.nav-tabs-center::-webkit-scrollbar {
-  display: none; /* sembunyikan scrollbar di Chrome/Safari */
-}
 
-/* Styling tombol tab pill seperti di screenshot */
-.nav-tabs-center .tab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  font-weight: 500;
-  font-size: 0.9rem;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-.nav-tabs-center .tab-btn:hover {
-  background: #f1f5f9;
-}
-.nav-tabs-center .tab-btn.active {
-  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgba(67, 56, 202, 0.28);
-}
-
-/* Mode HP (layar <= 768px): sembunyikan teks, tampilkan ikon doang */
-@media (max-width: 768px) {
-  .nav-tabs-center {
-    gap: 6px;
-    justify-content: center;
-  }
-  .nav-tabs-center .tab-btn {
-    padding: 10px 12px;
-    min-width: 42px;
-    min-height: 42px;
-  }
-  .nav-tabs-center .tab-btn .tab-label {
-    display: none;
-  }
-}
-
-/* Hero Navbar untuk Laman Warga */
-.hero-navbar {
-  background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 100%);
-  color: #ffffff;
-  border-radius: 16px;
-  padding: 18px 22px;
-  box-shadow: 0 8px 24px rgba(30, 27, 75, 0.18);
-}
+    /* RESPONSIF KHUSUS HP / TABLET KECIL (<= 768px) */
+    @media (max-width: 768px) {
+      .topbar {
+        padding: 14px 14px;
+        border-bottom-left-radius: 20px;
+        border-bottom-right-radius: 20px;
+      }
+      .topbar .fs-5 {
+        font-size: 1.05rem !important;
+      }
+      .hero-warga {
+        padding: 16px 16px;
+        border-radius: 18px;
+      }
+      .hero-warga h4 {
+        font-size: 1.15rem;
+      }
+      .card-app-header {
+        padding: 12px 14px;
+      }
+      .card-app-body {
+        padding: 14px;
+      }
+      .kpi-card {
+        padding: 13px 14px;
+        border-radius: 16px;
+      }
+      .kpi-val {
+        font-size: 1.15rem;
+      }
+      .kpi-label {
+        font-size: 0.68rem;
+      }
+      .blok-split .blok-letter {
+        width: 68px;
+        font-size: 1.05rem;
+      }
+      .blok-split .blok-num {
+        width: 82px;
+        font-size: 1.05rem;
+      }
+      /* Menu tab di HP: tetap rata tengah & ikon doang */
+      .nav-pills.nav-tabs-center {
+        gap: 6px;
+        justify-content: center;
+      }
+      .nav-pills.nav-tabs-center .nav-link {
+        padding: 10px 12px;
+        min-width: 42px;
+        min-height: 42px;
+        font-size: 1.05rem;
+      }
+      .nav-pills.nav-tabs-center .nav-link .tab-label {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -263,7 +279,7 @@
 
   <!-- TOPBAR -->
   <div class="topbar mb-4">
-    <div class="container d-flex justify-content-between align-items-center" style="max-width: 1140px;">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2" style="max-width: 1140px;">
       <div>
         <div class="fw-bold fs-5 d-flex align-items-center gap-2">
           <i class="bi bi-houses-fill"></i><span>Grand Kencana T1</span>
@@ -368,11 +384,11 @@
         <div class="col-6 col-md-4"><div class="kpi-card kpi-grad-blue"><div class="kpi-label"><i class="bi bi-droplet-fill me-1"></i>Tagihan Air HIPAM</div><div class="kpi-val" id="wKpiHipam">Rp 0</div><div class="small opacity-75 mt-1" id="wKpiHipamStatus">-</div></div></div>
       </div>
 
-      <ul class="nav nav-pills mb-3">
-        <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabWBayar"><i class="bi bi-wallet2 me-1"></i>Bayar Iuran</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabWRiwayat"><i class="bi bi-clock-history me-1"></i>Riwayat & Meter</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabWTiket"><i class="bi bi-chat-left-text-fill me-1"></i>Laporan & Surat</button></li>
-        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabWProfil" onclick="loadMyProfile()"><i class="bi bi-person-lines-fill me-1"></i>Profil Rumah</button></li>
+      <ul class="nav nav-pills nav-tabs-center mb-3" id="wargaTabsNav">
+        <li class="nav-item"><button class="nav-link active" title="Bayar Iuran" data-bs-toggle="pill" data-bs-target="#tabWBayar"><i class="bi bi-wallet2"></i><span class="tab-label">Bayar Iuran</span></button></li>
+        <li class="nav-item"><button class="nav-link" title="Riwayat & Meter" data-bs-toggle="pill" data-bs-target="#tabWRiwayat"><i class="bi bi-clock-history"></i><span class="tab-label">Riwayat & Meter</span></button></li>
+        <li class="nav-item"><button class="nav-link" title="Laporan & Surat" data-bs-toggle="pill" data-bs-target="#tabWTiket"><i class="bi bi-chat-left-text-fill"></i><span class="tab-label">Laporan & Surat</span></button></li>
+        <li class="nav-item"><button class="nav-link" title="Profil Rumah" data-bs-toggle="pill" data-bs-target="#tabWProfil" onclick="loadMyProfile()"><i class="bi bi-person-lines-fill"></i><span class="tab-label">Profil Rumah</span></button></li>
       </ul>
 
       <div class="tab-content">
@@ -446,14 +462,14 @@
         <div class="col-6 col-md-3"><div class="kpi-card kpi-grad-slate"><div class="kpi-label"><i class="bi bi-tag-fill me-1"></i>Tarif Iuran</div><div class="kpi-val" id="aKpiTarif">Rp 40.000</div></div></div>
       </div>
 
-      <ul class="nav nav-pills mb-3" id="adminTabsNav">
-        <li class="nav-item" id="navAApproval"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabAApproval"><i class="bi bi-check2-square me-1"></i>Verifikasi Bayar</button></li>
-        <li class="nav-item" id="navAKas"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAKas"><i class="bi bi-cash-stack me-1"></i>Kas & Void</button></li>
-        <li class="nav-item" id="navAHipam"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAHipam"><i class="bi bi-droplet-fill me-1"></i>HIPAM & Meter</button></li>
-        <li class="nav-item" id="navATiket"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabATiket"><i class="bi bi-inboxes-fill me-1"></i>Tiket & Preview Data</button></li>
-        <li class="nav-item" id="navAProject"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAProject"><i class="bi bi-kanban-fill me-1"></i>Project, LKB & SPS</button></li>
-        <li class="nav-item" id="navARekap"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabARekap"><i class="bi bi-table me-1"></i>Rekap & CSV</button></li>
-        <li class="nav-item" id="navAPengaturan"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAPengaturan"><i class="bi bi-sliders me-1"></i>Pengaturan</button></li>
+      <ul class="nav nav-pills nav-tabs-center mb-3" id="adminTabsNav">
+        <li class="nav-item" id="navAApproval"><button class="nav-link active" title="Verifikasi Bayar" data-bs-toggle="pill" data-bs-target="#tabAApproval"><i class="bi bi-check2-square"></i><span class="tab-label">Verifikasi Bayar</span></button></li>
+        <li class="nav-item" id="navAKas"><button class="nav-link" title="Kas & Void" data-bs-toggle="pill" data-bs-target="#tabAKas"><i class="bi bi-cash-stack"></i><span class="tab-label">Kas & Void</span></button></li>
+        <li class="nav-item" id="navAHipam"><button class="nav-link" title="HIPAM & Meter" data-bs-toggle="pill" data-bs-target="#tabAHipam"><i class="bi bi-droplet-fill"></i><span class="tab-label">HIPAM & Meter</span></button></li>
+        <li class="nav-item" id="navATiket"><button class="nav-link" title="Tiket & Preview Data" data-bs-toggle="pill" data-bs-target="#tabATiket"><i class="bi bi-inboxes-fill"></i><span class="tab-label">Tiket & Preview Data</span></button></li>
+        <li class="nav-item" id="navAProject"><button class="nav-link" title="Project, LKB & SPS" data-bs-toggle="pill" data-bs-target="#tabAProject"><i class="bi bi-kanban-fill"></i><span class="tab-label">Project, LKB & SPS</span></button></li>
+        <li class="nav-item" id="navARekap"><button class="nav-link" title="Rekap & CSV" data-bs-toggle="pill" data-bs-target="#tabARekap"><i class="bi bi-table"></i><span class="tab-label">Rekap & CSV</span></button></li>
+        <li class="nav-item" id="navAPengaturan"><button class="nav-link" title="Pengaturan" data-bs-toggle="pill" data-bs-target="#tabAPengaturan"><i class="bi bi-sliders"></i><span class="tab-label">Pengaturan</span></button></li>
       </ul>
 
       <div class="tab-content">
