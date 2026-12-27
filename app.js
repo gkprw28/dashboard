@@ -2658,3 +2658,64 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el) el.setAttribute('inputmode', 'numeric');
   });
 });
+// =========================================================================
+// PATCH v17.3 — SINKRONISASI RBAC CC-HIPAM DI UI ADMIN
+// =========================================================================
+
+// 1. Izinkan role HIPAM melihat Pembayaran Tunai & Tab Kas (khusus CC-HIPAM)
+const _origApplyAdminRBAC_v173 = typeof applyAdminRBAC === 'function' ? applyAdminRBAC : null;
+applyAdminRBAC = function() {
+  if (_origApplyAdminRBAC_v173) _origApplyAdminRBAC_v173();
+  const f = getAdminRoleFlags();
+  showEl('boxBayarTunai', f.isSuper || f.isBend || f.isHipam);
+  showEl('navAKas', f.isSuper || f.isBend || f.isHipam);
+};
+
+// 2. Kunci dropdown #tnJenis (Bayar Tunai) & #exCC (Pengeluaran) sesuai role
+function applyHipamRoleLockUI() {
+  const f = getAdminRoleFlags();
+
+  // --- Form Pembayaran Tunai 1-Klik (#tnJenis) ---
+  const tnJenis = document.getElementById('tnJenis');
+  if (tnJenis) {
+    Array.from(tnJenis.options).forEach(opt => {
+      const isHipamOpt = opt.value === 'HIPAM';
+      if (f.isSuper) {
+        opt.hidden = false;
+        opt.disabled = false;
+      } else if (f.isHipam) {
+        opt.hidden = !isHipamOpt;
+        opt.disabled = !isHipamOpt;
+      } else {
+        opt.hidden = isHipamOpt;
+        opt.disabled = isHipamOpt;
+      }
+    });
+
+    if (f.isHipam) {
+      tnJenis.value = 'HIPAM';
+    } else if (!f.isSuper && tnJenis.value === 'HIPAM') {
+      tnJenis.value = 'IURAN_RT';
+    }
+  }
+
+  // --- Form Catat Pengeluaran Kas (#exCC) ---
+  const exCC = document.getElementById('exCC');
+  const ccList = DASH?.saldoCC || [];
+  if (exCC && ccList.length) {
+    const filteredCC = ccList.filter(c => {
+      const isHipamCC = String(c.id_cc || '').toUpperCase() === 'CC-HIPAM';
+      if (f.isSuper) return true;
+      return f.isHipam ? isHipamCC : !isHipamCC;
+    });
+    exCC.innerHTML = filteredCC.map(c => `<option value="${c.id_cc}">${c.id_cc} - ${c.nama}</option>`).join('');
+  }
+}
+
+// 3. Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v173 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v173) _origRenderAdminDashboard_v173();
+  applyHipamRoleLockUI();
+  if (typeof syncNominalTunai === 'function') syncNominalTunai();
+};

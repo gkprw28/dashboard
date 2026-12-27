@@ -328,7 +328,7 @@
       <div class="tab-content">
         <div class="tab-pane fade show active" id="tabAApproval">
           <div class="card-app" id="boxBayarTunai">
-            <div class="card-app-header"><span class="fw-bold">Pembayaran Tunai 1-Klik (Bendahara)</span></div>
+            <div class="card-app-header"><span class="fw-bold">Pembayaran Tunai 1-Klik (Bendahara / HIPAM)</span></div>
             <div class="card-app-body">
               <form onsubmit="handleBayarTunai(event)" class="row g-3">
                 <div class="col-6 col-md-2">
@@ -338,7 +338,12 @@
                     <input type="text" inputmode="numeric" class="form-control fw-bold" id="tnBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'tnNominal')" onkeydown="handleBlokNumKeydown(event, 'tnBlokL')" />
                   </div>
                 </div>
-                <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tnJenis"><option value="IURAN_RT">Iuran RT</option><option value="HIPAM">HIPAM</option><option value="DONASI">Donasi</option></select></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Jenis</label>
+                  <select class="form-select" id="tnJenis">
+                    <option value="IURAN_RT">Iuran RT</option>
+                    <option value="HIPAM">HIPAM (CC-HIPAM)</option>
+                    <option value="DONASI">Donasi</option>
+                  </select></div>
                 <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Periode</label><input type="month" class="form-control" id="tnPeriode" required /></div>
                 <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Nominal</label><input type="number" class="form-control" id="tnNominal" required /></div>
                 <div class="col-md-4"><label class="form-label small fw-semibold">Keterangan</label><input type="text" class="form-control" id="tnKet" /></div>
