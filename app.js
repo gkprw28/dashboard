@@ -2313,3 +2313,222 @@ renderAdminDashboard = function() {
   ensureAdminFilters();
   if (_origRenderAdminDashboard_v169) _origRenderAdminDashboard_v169();
 };
+// =========================================================================
+// PATCH v17.0 — PRIORITAS 3: AUTO-NOMINAL TUNAI & UI LKB / SPS PROJECT
+// =========================================================================
+
+// 1. Auto-isi Nominal di Form Pembayaran Tunai 1-Klik (#boxBayarTunai)
+function syncNominalTunai() {
+  if (!DASH) return;
+  const jenis = document.getElementById('tnJenis')?.value || 'IURAN_RT';
+  const nomEl = document.getElementById('tnNominal');
+  if (!nomEl) return;
+
+  if (jenis === 'IURAN_RT') {
+    nomEl.value = DASH.activeTarif?.iuran_rt || 40000;
+  } else if (jenis === 'HIPAM') {
+    const blok = getSplitBlok('tnBlokL', 'tnBlokN');
+    if (blok) {
+      const totalHipam = (DASH.meterList || [])
+        .filter(m => String(m.ID_Rumah || '').toUpperCase() === blok && String(m.Status_Bayar || '').toUpperCase() !== 'LUNAS')
+        .reduce((s, m) => s + Number(m.Tagihan_Rp || 0), 0);
+      nomEl.value = totalHipam || '';
+    } else {
+      nomEl.value = '';
+    }
+  } else {
+    nomEl.value = '';
+  }
+}
+
+function attachTunaiAutoListeners() {
+  const jEl = document.getElementById('tnJenis');
+  const lEl = document.getElementById('tnBlokL');
+  const nEl = document.getElementById('tnBlokN');
+  if (jEl && !jEl.dataset.autoBound) {
+    jEl.addEventListener('change', syncNominalTunai);
+    jEl.dataset.autoBound = '1';
+  }
+  if (lEl && !lEl.dataset.autoBound) {
+    lEl.addEventListener('input', syncNominalTunai);
+    lEl.dataset.autoBound = '1';
+  }
+  if (nEl && !nEl.dataset.autoBound) {
+    nEl.addEventListener('input', syncNominalTunai);
+    nEl.dataset.autoBound = '1';
+  }
+}
+
+// 2. Sisipkan UI LKB (Kebutuhan Project) & SPS (Sumbangan Barang/Jasa) di #tabAProject
+function ensureProjectLkbSpsUI() {
+  const tab = document.getElementById('tabAProject');
+  if (!tab) return;
+
+  if (!document.getElementById('boxAdminLKB')) {
+    const cardLkb = document.createElement('div');
+    cardLkb.id = 'boxAdminLKB';
+    cardLkb.className = 'card-app';
+    cardLkb.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-list-check me-2 text-primary"></i>Kebutuhan Project (LKB)</span></div>
+      <div class="card-app-body">
+        <form onsubmit="handleSubmitLKB(event)" class="row g-2 mb-3">
+          <div class="col-12 col-md-3">
+            <select class="form-select form-select-sm" id="lkbPrj" required></select>
+          </div>
+          <div class="col-12 col-md-3">
+            <input type="text" class="form-control form-control-sm" id="lkbBarang" placeholder="Nama Barang / Kebutuhan" required />
+          </div>
+          <div class="col-4 col-md-2">
+            <input type="number" class="form-control form-control-sm" id="lkbQty" placeholder="Qty" min="1" required />
+          </div>
+          <div class="col-4 col-md-2">
+            <input type="text" class="form-control form-control-sm" id="lkbSatuan" placeholder="Satuan (pcs/sak)" value="pcs" required />
+          </div>
+          <div class="col-4 col-md-2">
+            <input type="number" class="form-control form-control-sm" id="lkbHarga" placeholder="Est. Harga/unit" min="0" required />
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-sm btn-brand rounded-pill px-3"><i class="bi bi-plus-circle me-1"></i>Simpan LKB</button>
+          </div>
+        </form>
+        <div id="listAdminLKB"></div>
+      </div>
+    `;
+    tab.appendChild(cardLkb);
+  }
+
+  if (!document.getElementById('boxAdminSPS')) {
+    const cardSps = document.createElement('div');
+    cardSps.id = 'boxAdminSPS';
+    cardSps.className = 'card-app';
+    cardSps.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-gift-fill me-2 text-success"></i>Sumbangan Barang / Jasa (SPS)</span></div>
+      <div class="card-app-body">
+        <form onsubmit="handleSubmitSPS(event)" class="row g-2 mb-3">
+          <div class="col-12 col-md-3">
+            <select class="form-select form-select-sm" id="spsPrj" required></select>
+          </div>
+          <div class="col-6 col-md-3">
+            <input type="text" class="form-control form-control-sm" id="spsDonatur" placeholder="Nama Donatur" required />
+          </div>
+          <div class="col-6 col-md-3">
+            <input type="text" class="form-control form-control-sm" id="spsBarang" placeholder="Barang / Jasa" required />
+          </div>
+          <div class="col-4 col-md-1">
+            <input type="number" class="form-control form-control-sm" id="spsQty" placeholder="Qty" min="1" required />
+          </div>
+          <div class="col-4 col-md-2">
+            <input type="text" class="form-control form-control-sm" id="spsSatuan" placeholder="Satuan" value="unit" required />
+          </div>
+          <div class="col-6 col-md-3">
+            <input type="number" class="form-control form-control-sm" id="spsNilai" placeholder="Est. Nilai (Rp)" min="0" />
+          </div>
+          <div class="col-6 col-md-3">
+            <input type="text" class="form-control form-control-sm" id="spsLkbRef" placeholder="ID LKB Ref (opsional)" />
+          </div>
+          <div class="col-12 col-md-6">
+            <input type="file" class="form-control form-control-sm" id="spsFoto" accept="image/*" />
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-plus-circle me-1"></i>Simpan Sumbangan</button>
+          </div>
+        </form>
+        <div id="listAdminSPS"></div>
+      </div>
+    `;
+    tab.appendChild(cardSps);
+  }
+}
+
+function renderAdminLkbSps() {
+  const projs = DASH?.projectList || [];
+  const prjOpts = projs.length
+    ? projs.map(p => `<option value="${p.ID_Project}">${p.ID_Project} - ${p.Nama_Project}</option>`).join('')
+    : '<option value="">Belum ada project</option>';
+
+  const lkbPrj = document.getElementById('lkbPrj');
+  const spsPrj = document.getElementById('spsPrj');
+  if (lkbPrj) lkbPrj.innerHTML = prjOpts;
+  if (spsPrj) spsPrj.innerHTML = prjOpts;
+
+  const lkbList = (DASH?.lkbList || []).slice().reverse();
+  setHtml('listAdminLKB', lkbList.length ? lkbList.map(x => `
+    <div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="fw-bold small">${x.Nama_Barang} <span class="badge bg-light text-dark border ms-1">${x.ID_Project}</span></div>
+        <div class="text-muted" style="font-size:12px;">${x.ID_LKB} • ${x.Qty_Rencana} ${x.Satuan} × ${rp(x.Est_Harga_Satuan)}</div>
+      </div>
+      <div class="text-end">
+        <div class="fw-bold text-primary small">${rp(x.Est_Total)}</div>
+        <span class="badge bg-secondary rounded-pill" style="font-size:10px;">${x.Status || 'PENGAJUAN'}</span>
+      </div>
+    </div>
+  `).join('') : '<div class="text-muted small">Belum ada kebutuhan project (LKB).</div>');
+
+  const spsList = (DASH?.spsList || []).slice().reverse();
+  setHtml('listAdminSPS', spsList.length ? spsList.map(x => `
+    <div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="fw-bold small">${x.Nama_Barang_Jasa} <span class="badge bg-success-subtle text-success ms-1">${x.Nama_Donatur}</span></div>
+        <div class="text-muted" style="font-size:12px;">${x.ID_SPS} • ${fmtTgl(x.Tanggal)} • ${x.ID_Project} • ${x.Qty} ${x.Satuan}</div>
+      </div>
+      <div class="text-end d-flex align-items-center gap-2">
+        <span class="fw-bold text-success small">${rp(x.Est_Nilai_Rp)}</span>
+        ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2"><i class="bi bi-eye"></i></a>` : ''}
+      </div>
+    </div>
+  `).join('') : '<div class="text-muted small">Belum ada sumbangan barang/jasa (SPS).</div>');
+}
+
+async function handleSubmitLKB(e) {
+  e.preventDefault();
+  const res = await api(
+    {
+      action: 'submitLKB',
+      id_admin: SESSION.id_admin,
+      id_project: document.getElementById('lkbPrj').value,
+      nama_barang: document.getElementById('lkbBarang').value,
+      qty_rencana: document.getElementById('lkbQty').value,
+      satuan: document.getElementById('lkbSatuan').value,
+      est_harga_satuan: document.getElementById('lkbHarga').value
+    },
+    'Menyimpan Kebutuhan Project...',
+    'Mohon tunggu sebentar.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { e.target.reset(); loadDashboard(); }
+}
+
+async function handleSubmitSPS(e) {
+  e.preventDefault();
+  const res = await api(
+    {
+      action: 'submitSPS',
+      id_admin: SESSION.id_admin,
+      id_project: document.getElementById('spsPrj').value,
+      nama_donatur: document.getElementById('spsDonatur').value,
+      nama_barang: document.getElementById('spsBarang').value,
+      qty: document.getElementById('spsQty').value,
+      satuan: document.getElementById('spsSatuan').value,
+      est_nilai_rp: document.getElementById('spsNilai').value,
+      id_lkb_ref: document.getElementById('spsLkbRef').value,
+      foto_base64: await fileToBase64(document.getElementById('spsFoto').files[0])
+    },
+    'Menyimpan Sumbangan (SPS)...',
+    'Mengompres bukti & menyimpan data.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { e.target.reset(); loadDashboard(); }
+}
+
+// Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v170 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v170) _origRenderAdminDashboard_v170();
+  attachTunaiAutoListeners();
+  syncNominalTunai();
+  ensureProjectLkbSpsUI();
+  renderAdminLkbSps();
+};
