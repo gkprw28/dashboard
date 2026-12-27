@@ -425,6 +425,53 @@
         <div class="tab-pane fade" id="tabAProject">
           <div class="card-app">
             <div class="card-app-header"><span class="fw-bold">Buat Project Baru</span></div>
+            <div class="card-app">
+              <div class="card-app-header">
+                <span class="fw-bold"><i class="bi bi-gift-fill me-2 text-success"></i>Input Sumbangan Barang / Jasa (SPS)</span>
+                <span class="badge bg-success-subtle text-success rounded-pill">Terhubung ke Project</span>
+              </div>
+              <div class="card-app-body">
+                <form onsubmit="handleSubmitSPS(event)" class="row g-3">
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Pilih Project (Wajib)</label>
+                    <select class="form-select" id="spsProject" required>
+                      <option value="">-- Pilih Project --</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Hubungkan ke LKB (Opsional)</label>
+                    <input type="text" class="form-control" id="spsLkbRef" placeholder="Contoh: LKB-202612-ABCD" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Nama Donatur</label>
+                    <input type="text" class="form-control" id="spsDonatur" placeholder="Nama Warga / Sponsor" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Nama Barang / Jasa</label>
+                    <input type="text" class="form-control" id="spsBarang" placeholder="Semen / Cat / Konsumsi" required />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold">Qty</label>
+                    <input type="number" class="form-control" id="spsQty" min="1" value="1" required />
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold">Satuan</label>
+                    <input type="text" class="form-control" id="spsSatuan" value="unit" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Estimasi Nilai (Rp)</label>
+                    <input type="number" class="form-control" id="spsNilai" placeholder="0" required />
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label small fw-semibold">Foto Bukti / Serah Terima (Opsional)</label>
+                    <input type="file" class="form-control" id="spsFoto" accept="image/*" />
+                  </div>
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-brand">Simpan SPS ke Project</button>
+                  </div>
+                </form>
+              </div>
+            </div>
             <div class="card-app-body">
               <form onsubmit="handleSubmitProject(event)" class="row g-3">
                 <div class="col-md-4"><input type="text" class="form-control" id="prNama" placeholder="Nama Project" required /></div>
