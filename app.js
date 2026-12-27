@@ -2532,3 +2532,103 @@ renderAdminDashboard = function() {
   ensureProjectLkbSpsUI();
   renderAdminLkbSps();
 };
+
+// =========================================================================
+// PATCH v17.1 — TAB PENGATURAN: DAFTAR PENGUMUMAN AKTIF & RIWAYAT TARIF
+// =========================================================================
+
+function ensurePengaturanListsUI() {
+  const tab = document.getElementById('tabAPengaturan');
+  if (!tab) return;
+
+  if (!document.getElementById('boxListPengumumanAdmin')) {
+    const div = document.createElement('div');
+    div.id = 'boxListPengumumanAdmin';
+    div.className = 'card-app';
+    div.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-megaphone me-2 text-primary"></i>Daftar Pengumuman Aktif</span></div>
+      <div class="card-app-body" id="listAdminPengumuman"></div>
+    `;
+    tab.appendChild(div);
+  }
+
+  if (!document.getElementById('boxRiwayatTarifAdmin')) {
+    const div = document.createElement('div');
+    div.id = 'boxRiwayatTarifAdmin';
+    div.className = 'card-app';
+    div.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-tags me-2 text-success"></i>Ringkasan Tarif Aktif Saat Ini</span></div>
+      <div class="card-app-body" id="bodyAdminTarifAktif"></div>
+    `;
+    tab.appendChild(div);
+  }
+}
+
+function renderAdminPengaturanLists() {
+  const f = getAdminRoleFlags();
+  const canDel = f.isSuper || f.isSek || f.isRT;
+  const pList = DASH?.pengumuman || [];
+
+  setHtml('listAdminPengumuman', pList.length ? pList.map(p => `
+    <div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="fw-bold small">${p.Judul} <span class="badge bg-primary-subtle text-primary rounded-pill ms-1">${p.Kategori || 'INFO'}</span></div>
+        <div class="text-muted" style="font-size:12px;">${fmtTgl(p.Tanggal)} • Berlaku s/d ${fmtTgl(p.Berlaku_Sampai)}</div>
+      </div>
+      ${canDel ? `<button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="nonaktifkanPengumuman('${p.ID}', '${String(p.Judul || '').replace(/'/g, "\\'")}')"><i class="bi bi-trash me-1"></i>Nonaktifkan</button>` : ''}
+    </div>
+  `).join('') : '<div class="text-muted small">Tidak ada pengumuman aktif saat ini.</div>');
+
+  const tr = DASH?.activeTarif || {};
+  setHtml('bodyAdminTarifAktif', `
+    <div class="row g-2">
+      <div class="col-12 col-sm-4">
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="small text-muted">Iuran RT Aktif</div>
+          <div class="fs-5 fw-bold text-primary">${rp(tr.iuran_rt || 0)}</div>
+        </div>
+      </div>
+      <div class="col-6 col-sm-4">
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="small text-muted">Beban HIPAM</div>
+          <div class="fs-5 fw-bold text-info">${rp(tr.hipam_beban || 0)}</div>
+        </div>
+      </div>
+      <div class="col-6 col-sm-4">
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="small text-muted">Tarif HIPAM / m³</div>
+          <div class="fs-5 fw-bold text-info">${rp(tr.hipam_per_m3 || 0)}</div>
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+async function nonaktifkanPengumuman(id, judul) {
+  const conf = await Swal.fire({
+    title: 'Nonaktifkan Pengumuman?',
+    text: `"${judul}" akan disembunyikan dari papan pengumuman warga.`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'Ya, Nonaktifkan'
+  });
+  if (!conf.isConfirmed) return;
+
+  const r = await api(
+    { action: 'hapusPengumuman', id_admin: SESSION.id_admin, id },
+    'Menonaktifkan Pengumuman...',
+    'Mohon tunggu sebentar.',
+    true
+  );
+  toast(r.ok ? 'success' : 'error', r.msg);
+  if (r.ok) loadDashboard();
+}
+
+// Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v171 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v171) _origRenderAdminDashboard_v171();
+  ensurePengaturanListsUI();
+  renderAdminPengaturanLists();
+};
