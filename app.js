@@ -2020,7 +2020,7 @@ function updateSimulasiHipamUI() {
   setText('simHipamTotalMobile', rp(res.totalTagihan));
 }
 
-// Timeline Stepper untuk Laporan & Surat di openPreviewTiket
+// Timeline Stepper + Highlight Alasan Ditolak / Dibatalkan di openPreviewTiket
 const _origOpenPreviewTiket_v166 = typeof openPreviewTiket === 'function' ? openPreviewTiket : null;
 openPreviewTiket = function(id, isAdmin) {
   if (_origOpenPreviewTiket_v166) _origOpenPreviewTiket_v166(id, isAdmin);
@@ -2031,10 +2031,22 @@ openPreviewTiket = function(id, isAdmin) {
   if (!body) return;
 
   const st = String(k.Status || '').toUpperCase();
+  const isCanceled = st === 'DIBATALKAN' || st === 'CANCELLED';
   const isRejected = st === 'DITOLAK' || st === 'REJECTED';
+  const isStopped  = isCanceled || isRejected;
+
   const step1 = true;
-  const step2 = ['PROSES', 'SELESAI', 'APPROVED', 'DITOLAK', 'REJECTED'].includes(st);
+  const step2 = ['PROSES', 'SELESAI', 'APPROVED', 'DITOLAK', 'REJECTED', 'DIBATALKAN', 'CANCELLED'].includes(st);
   const step3 = ['SELESAI', 'APPROVED'].includes(st);
+
+  const step2Class = step2
+    ? (isCanceled ? 'bg-secondary text-white' : (isRejected ? 'bg-danger text-white' : 'bg-warning text-dark'))
+    : 'bg-light text-muted border';
+  const step2Label = isCanceled ? 'Dibatalkan' : (isRejected ? 'Ditolak' : 'Diproses');
+  const step2Icon  = isCanceled ? '<i class="bi bi-x-lg"></i>' : (isRejected ? '<i class="bi bi-slash-circle"></i>' : '2');
+  const line1Class = step2
+    ? (isCanceled ? 'border-secondary' : (isRejected ? 'border-danger' : 'border-primary'))
+    : 'border-secondary-subtle';
 
   const stepperHtml = `
     <div class="d-flex align-items-center justify-content-between mb-3 px-2">
@@ -2042,19 +2054,39 @@ openPreviewTiket = function(id, isAdmin) {
         <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold small ${step1 ? 'bg-primary text-white' : 'bg-light text-muted border'}" style="width:28px;height:28px;">1</div>
         <div class="small mt-1 fw-semibold">Diajukan</div>
       </div>
-      <div class="flex-grow-1 border-top border-2 ${step2 ? (isRejected ? 'border-danger' : 'border-primary') : 'border-secondary-subtle'} mx-1 mb-3"></div>
+      <div class="flex-grow-1 border-top border-2 ${line1Class} mx-1 mb-3"></div>
       <div class="text-center" style="min-width:72px;">
-        <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold small ${step2 ? (isRejected ? 'bg-danger text-white' : 'bg-warning text-dark') : 'bg-light text-muted border'}" style="width:28px;height:28px;">2</div>
-        <div class="small mt-1 fw-semibold">${isRejected ? 'Ditolak' : 'Diproses'}</div>
+        <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold small ${step2Class}" style="width:28px;height:28px;">${step2Icon}</div>
+        <div class="small mt-1 fw-semibold">${step2Label}</div>
       </div>
-      <div class="flex-grow-1 border-top border-2 ${step3 ? 'border-success' : 'border-secondary-subtle'} mx-1 mb-3"></div>
-      <div class="text-center" style="min-width:72px;">
-        <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold small ${step3 ? 'bg-success text-white' : 'bg-light text-muted border'}" style="width:28px;height:28px;">3</div>
-        <div class="small mt-1 fw-semibold">Selesai</div>
-      </div>
+      ${!isStopped ? `
+        <div class="flex-grow-1 border-top border-2 ${step3 ? 'border-success' : 'border-secondary-subtle'} mx-1 mb-3"></div>
+        <div class="text-center" style="min-width:72px;">
+          <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center fw-bold small ${step3 ? 'bg-success text-white' : 'bg-light text-muted border'}" style="width:28px;height:28px;">3</div>
+          <div class="small mt-1 fw-semibold">Selesai</div>
+        </div>
+      ` : ''}
     </div>
   `;
-  body.insertAdjacentHTML('afterbegin', stepperHtml);
+
+  let reasonHtml = '';
+  if (isStopped) {
+    const alasan = String(k.Catatan_Pengurus || '').trim() || (isCanceled ? 'Pengajuan dibatalkan oleh pemohon.' : 'Belum ada catatan alasan penolakan dari pengurus.');
+    const alertClass = isRejected ? 'alert-danger border-danger-subtle' : 'alert-secondary border-secondary-subtle';
+    const iconClass  = isRejected ? 'bi-exclamation-octagon-fill text-danger' : 'bi-x-circle-fill text-secondary';
+    const titleText  = isRejected ? 'Alasan Penolakan' : 'Status Pembatalan';
+    reasonHtml = `
+      <div class="alert ${alertClass} border rounded-3 py-2 px-3 mb-3 small d-flex align-items-start gap-2">
+        <i class="bi ${iconClass} fs-6 mt-1"></i>
+        <div>
+          <div class="fw-bold">${titleText}</div>
+          <div>${alasan}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  body.insertAdjacentHTML('afterbegin', stepperHtml + reasonHtml);
 };
 
 // Hook renderKalkulatorHipamWarga ke renderWargaDashboard
