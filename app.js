@@ -595,7 +595,7 @@ function cetakKwitansi(id) {
       <div class="box">
         <div class="hdr">
           <div><div style="font-size:18px;font-weight:800;color:#0d6efd;">GRAND KENCANA T1 — RW 28</div><div style="font-size:12px;color:#64748b;">Bukti Pembayaran Digital Resmi</div></div>
-          <div style="text-align:right;font-size:12px;"><strong>${t.ID_Transaksi}</strong><br/>${t.Tanggal || ''}</div>
+          <div style="text-align:right;font-size:12px;"><strong>${t.ID_Transaksi}</strong><br/>${fmtTgl(t.Tanggal)}</div>
         </div>
         <div class="row"><span>Blok / RT</span><strong>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</strong></div>
         <div class="row"><span>Jenis Pembayaran</span><strong>${t.Mode_Ref || '-'}</strong></div>
@@ -746,7 +746,7 @@ function renderWTrxList() {
     const matchQ = !q || String(t.Tanggal || '').toLowerCase().includes(q) || String(t.Keterangan || '').toLowerCase().includes(q) || String(t.Mode_Ref || '').toLowerCase().includes(q);
     return matchSt && matchQ;
   });
-  setHtml('listWTrx', trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${t.Tanggal} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${t.Status_Verif === 'APPROVED' ? `<button class="btn btn-sm btn-outline-success rounded-pill" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Kwitansi</button>` : ''}${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Tidak ada riwayat pembayaran yang cocok.</div>');
+  setHtml('listWTrx', trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${t.Status_Verif === 'APPROVED' ? `<button class="btn btn-sm btn-outline-success rounded-pill" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Kwitansi</button>` : ''}${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Tidak ada riwayat pembayaran yang cocok.</div>');
 }
 
 function renderWMeterList() {
@@ -840,7 +840,7 @@ function renderPengumumanBoard(pList) {
         <i class="bi ${m.icon} ann-icon-bg"></i>
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge bg-light text-dark rounded-pill"><i class="bi ${m.icon} me-1"></i>${m.label}</span>
-          <span class="small opacity-75">${p.Tanggal || ''}</span>
+          <span class="small opacity-75">${fmtTgl(p.Tanggal)}</span>
         </div>
         <div class="fw-bold fs-6 mb-1">${p.Judul}</div>
         <div class="small opacity-90 mb-2 text-truncate">${p.Isi}</div>
@@ -854,11 +854,11 @@ function openDetailPengumuman(idx) {
   const p = (DASH?.pengumuman || [])[idx];
   if (!p) return;
   const html = `
-    <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${p.Tanggal || ''}</span></div>
+    <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${fmtTgl(p.Tanggal)}</span></div>
     <h5 class="fw-bold mb-2">${p.Judul}</h5>
     ${p.Link_Gambar ? renderEmbedBlock(p.Link_Gambar, 'Buka Gambar Penuh', 'btn-outline-primary') : ''}
     <div class="p-3 bg-light rounded-3" style="white-space: pre-wrap;">${p.Isi || ''}</div>
-    ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${p.Berlaku_Sampai}</div>` : ''}
+    ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${fmtTgl(p.Berlaku_Sampai)}</div>` : ''}
   `;
   showModalPreview('<i class="bi bi-megaphone-fill me-2"></i>Detail Pengumuman', html);
 }
@@ -911,10 +911,10 @@ function renderWargaDashboard() {
   renderWMeterList();
 
   const tkt = DASH.myTiket || [];
-  setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+  setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
 
   const upd = DASH.myUpdateData || [];
-  setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${u.Tanggal} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${u.Status === 'APPROVED' ? 'success' : u.Status === 'REJECTED' ? 'danger' : 'warning text-dark'} rounded-pill">${u.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${u.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
+  setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(u.Tanggal)} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${u.Status === 'APPROVED' ? 'success' : u.Status === 'REJECTED' ? 'danger' : 'warning text-dark'} rounded-pill">${u.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${u.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
 }
 
 function syncNominalWarga() {
@@ -954,12 +954,12 @@ function renderAdminDashboard() {
 function renderPendingTrxList() {
   const q = (document.getElementById('fPendingCari')?.value || '').toLowerCase();
   const list = (DASH.pendingTrx || []).filter(t => !q || String(t.ID_Rumah_Ref).toLowerCase().includes(q) || String(t.ID_Transaksi).toLowerCase().includes(q));
-  setHtml('listPendingTrx', list.length ? list.map(t => `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2"><div><div class="fw-bold">${t.ID_Rumah_Ref} (${t.RT}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref}</span></div><div class="small text-muted">${t.ID_Transaksi} • ${t.Tanggal} • ${t.Metode}</div><div class="small mt-1">${t.Keterangan || '-'}</div></div><div class="text-start text-md-end border-top border-md-0 pt-2 pt-md-0"><div class="fs-5 fw-bold mb-2">${rp(t.Nominal_Rp)}</div><div class="d-flex gap-2 justify-content-start justify-content-md-end flex-wrap"><button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye me-1"></i>Preview</button><button class="btn btn-sm btn-success rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button></div></div></div></div>`).join('') : '<div class="text-muted small">Tidak ada antrean sesuai role Anda.</div>');
+  setHtml('listPendingTrx', list.length ? list.map(t => `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-start gap-2"><div><div class="fw-bold">${t.ID_Rumah_Ref} (${t.RT}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref}</span></div><div class="small text-muted">${t.ID_Transaksi} • ${fmtTgl(t.Tanggal)} • ${t.Metode}</div><div class="small mt-1">${t.Keterangan || '-'}</div></div><div class="text-start text-md-end border-top border-md-0 pt-2 pt-md-0"><div class="fs-5 fw-bold mb-2">${rp(t.Nominal_Rp)}</div><div class="d-flex gap-2 justify-content-start justify-content-md-end flex-wrap"><button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye me-1"></i>Preview</button><button class="btn btn-sm btn-success rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button></div></div></div></div>`).join('') : '<div class="text-muted small">Tidak ada antrean sesuai role Anda.</div>');
 }
 
 function renderAdminTrxHistory() {
   const list = (DASH.trxHistory || []).slice(0, 20);
-  setHtml('listTrxHistory', list.length ? list.map(t => `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref}</div><div class="small text-muted">${t.Tanggal} • ${t.ID_Rumah_Ref || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button></div></div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat.</div>');
+  setHtml('listTrxHistory', list.length ? list.map(t => `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button></div></div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat.</div>');
 }
 
 function renderAdminMeter() {
@@ -970,7 +970,7 @@ function renderAdminMeter() {
 function renderAdminTiket() {
   const f = document.getElementById('fUpdStatus')?.value || 'ALL';
   const list = (DASH.tiketList || []).filter(k => f === 'ALL' || k.Status === f).slice().reverse();
-  setHtml('listATiket', list.length ? list.map(k => `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap align-items-center"><span class="badge bg-secondary rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>${k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` : `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`}</div></div></div>`).join('') : '<div class="text-muted small">Tidak ada data.</div>');
+  setHtml('listATiket', list.length ? list.map(k => `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap align-items-center"><span class="badge bg-secondary rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>${k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` : `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`}</div></div></div>`).join('') : '<div class="text-muted small">Tidak ada data.</div>');
 }
 
 // ==================== UNIVERSAL PREVIEW MODAL ====================
@@ -991,7 +991,7 @@ function openPreviewTrx(id, isAdmin) {
       <div class="col-6"><strong>Status:</strong><br/><span class="badge bg-primary">${t.Status_Verif}</span></div>
       <div class="col-6"><strong>Blok / RT:</strong><br/>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</div>
       <div class="col-6"><strong>Jenis / Metode:</strong><br/>${t.Mode_Ref} • ${t.Metode}</div>
-      <div class="col-6"><strong>Tanggal:</strong><br/>${t.Tanggal}</div>
+      <div class="col-6"><strong>Tanggal:</strong><br/>${fmtTgl(t.Tanggal)}</div>
       <div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div>
     </div>
     <div class="p-3 bg-light rounded-3 mb-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div>
@@ -1496,7 +1496,7 @@ function openMutasiKasTransparan() {
     const isOut = String(t.Tipe || '').toUpperCase() === 'KELUAR';
     const label = isOut ? (t.Keterangan || 'Pengeluaran Kas') : `${t.Mode_Ref || 'Kas Masuk'} (${t.RT || 'RW 28'})`;
     return `<tr>
-      <td class="text-start small text-nowrap">${t.Tanggal || ''}</td>
+      <td class="text-start small text-nowrap">${fmtTgl(t.Tanggal)}</td>
       <td class="text-start small">${label}</td>
       <td class="text-end small fw-bold ${isOut ? 'text-danger' : 'text-success'}">${isOut ? '-' : '+'}${rp(t.Nominal_Rp)}</td>
     </tr>`;
@@ -1707,11 +1707,11 @@ ${p.Isi || ''}
 
 _(Info dari Portal Warga)_`);
   const html = `
-    <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${p.Tanggal || ''}</span></div>
+    <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${fmtTgl(p.Tanggal)}</span></div>
     <h5 class="fw-bold mb-2">${p.Judul}</h5>
     ${p.Link_Gambar ? renderEmbedBlock(p.Link_Gambar, 'Buka Gambar Penuh', 'btn-outline-primary') : ''}
     <div class="p-3 bg-light rounded-3" style="white-space: pre-wrap;">${p.Isi || ''}</div>
-    ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${p.Berlaku_Sampai}</div>` : ''}
+    ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${fmtTgl(p.Berlaku_Sampai)}</div>` : ''}
   `;
   const footer = `<a href="https://wa.me/?text=${waShareText}" target="_blank" rel="noopener" class="btn btn-success rounded-pill px-3"><i class="bi bi-whatsapp me-1"></i>Share ke WA</a><button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>`;
   showModalPreview('<i class="bi bi-megaphone-fill me-2"></i>Detail Pengumuman', html, footer);
