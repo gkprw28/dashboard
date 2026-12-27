@@ -3539,3 +3539,42 @@ renderAdminDashboard = function() {
   upgradeFormProjectUI();
   if (_origRenderAdminDashboard_v177) _origRenderAdminDashboard_v177();
 };
+// =========================================================================
+// FIX BACKDROP NYANGKUT (.modal-backdrop.fade.show) SAAT MODAL DITUTUP
+// =========================================================================
+const _origShowModalPreview_fixBackdrop = typeof showModalPreview === 'function' ? showModalPreview : null;
+showModalPreview = function(title, bodyHtml, footerHtml) {
+  const modalEl = document.getElementById('modalPreview') || document.querySelector('.modal');
+  if (modalEl) {
+    // Bersihkan backdrop ganda jika ada sebelum update isi
+    const backdrops = document.querySelectorAll('.modal-backdrop');
+    if (backdrops.length > 1) {
+      backdrops.forEach((b, i) => { if (i > 0) b.remove(); });
+    }
+
+    // Daftarkan event cleanup 1x saja setiap kali modal ditutup
+    if (!modalEl.dataset.backdropCleanBound) {
+      modalEl.dataset.backdropCleanBound = '1';
+      modalEl.addEventListener('hidden.bs.modal', () => {
+        document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+      });
+    }
+
+    // Jika modal sudah sedang terbuka, cukup ganti isinya (jangan panggil new bootstrap.Modal().show() lagi)
+    if (modalEl.classList.contains('show')) {
+      const tEl = modalEl.querySelector('.modal-title');
+      const bEl = modalEl.querySelector('.modal-body');
+      const fEl = modalEl.querySelector('.modal-footer');
+      if (tEl) tEl.innerHTML = title;
+      if (bEl) bEl.innerHTML = bodyHtml;
+      if (fEl) fEl.innerHTML = footerHtml;
+      return;
+    }
+  }
+  if (_origShowModalPreview_fixBackdrop) {
+    _origShowModalPreview_fixBackdrop(title, bodyHtml, footerHtml);
+  }
+};
