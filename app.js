@@ -146,7 +146,7 @@ let _lmApplying = false;
 function getLoadMoreItems(id) {
   const el = document.getElementById(id);
   if (!el) return [];
-  if (id === 'tblRekapWarga') {
+  if (id === 'tblRekapWarga' || id === 'tblRekapHipam') {
     return Array.from(el.querySelectorAll('tr')).filter(tr => !tr.querySelector('td[colspan]'));
   }
   return Array.from(el.querySelectorAll(':scope > .list-item-card'));
@@ -155,7 +155,7 @@ function getLoadMoreItems(id) {
 function getLoadMoreControlsHost(id) {
   const el = document.getElementById(id);
   if (!el) return null;
-  return id === 'tblRekapWarga' ? (el.closest('.table-responsive') || el) : el;
+  return (id === 'tblRekapWarga' || id === 'tblRekapHipam') ? (el.closest('.table-responsive') || el) : el;
 }
 
 function applyLoadMoreToId(id) {
@@ -237,6 +237,7 @@ function applyAllLoadMore() {
   try {
     LOAD_MORE_LIST_IDS.forEach(applyLoadMoreToId);
     applyLoadMoreToId('tblRekapWarga');
+    applyLoadMoreToId('tblRekapHipam');
   } finally {
     _lmApplying = false;
   }
@@ -534,7 +535,7 @@ function applyAdminRBAC() {
   showEl('navAHipam', f.isSuper || f.isHipam);
   showEl('navATiket', f.isSuper || f.isSek || f.isRT || f.isRW || f.isBend);
   showEl('navAProject', true);
-  showEl('navARekap', f.isSuper || f.isBend || f.isRT || f.isRW);
+  showEl('navARekap', f.isSuper || f.isBend || f.isHipam || f.isRT || f.isRW);
   showEl('navAPengaturan', f.isSuper || f.isBend || f.isHipam || f.isSek || f.isRT || f.isRW);
   showEl('boxTarifRT', f.isSuper || f.isBend);
   showEl('boxTarifHipam', f.isSuper || f.isHipam);
@@ -1042,6 +1043,7 @@ function ensureAdminFilters() {
 
 function renderAdminDashboard() {
   ensureAdminFilters();
+  ensureRekapHipamCard();
   ensureKasMasukCard();
   syncKasMasukRBAC();
   ensureVerifHistoryCard();
@@ -1071,6 +1073,7 @@ function renderAdminDashboard() {
   renderAdminLkbSps();
   renderDonasiWargaAlokasi();
   renderRekapWarga();
+  renderRekapHipam();
   renderAdminPengaturanLists();
   updateAdminBadges();
 }
@@ -1147,6 +1150,129 @@ function renderRekapWarga() {
 function exportRekapCSV() {
   const csv = ['ID_Rumah,RT,No_HP,Periode,Nominal,Status'].concat((DASH.rekapWarga || []).map(r => [r.id_rumah, r.rt, r.no_hp, r.periode, r.nominal_iuran, r.status_iuran].join(','))).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'Rekap_Iuran_RW28.csv'; a.click();
+}
+
+// ==================== REKAP TAGIHAN HIPAM ====================
+function ensureRekapHipamCard() {
+  const tab = document.getElementById('tabARekap');
+  if (!tab) return;
+
+  const f = getAdminRoleFlags();
+  const canSeeRT = f.isSuper || f.isBend || f.isRT || f.isRW;
+  const canSeeHipam = f.isSuper || f.isHipam || f.isRT || f.isRW;
+
+  // Atur visibilitas Card Rekap Iuran RT sesuai RBAC
+  const cardRT = document.getElementById('tblRekapWarga')?.closest('.card-app');
+  if (cardRT) cardRT.classList.toggle('hidden', !canSeeRT);
+
+  // Buat Card Rekap HIPAM jika belum ada
+  let cardHipam = document.getElementById('boxRekapHipam');
+  if (!cardHipam) {
+    cardHipam = document.createElement('div');
+    cardHipam.id = 'boxRekapHipam';
+    cardHipam.className = 'card-app mt-3';
+    cardHipam.innerHTML = `
+      <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-bold"><i class="bi bi-droplet-fill text-info me-2"></i>Rekap Tagihan HIPAM</span>
+        <button class="btn btn-sm btn-info text-white rounded-pill" onclick="exportRekapHipamCSV()">
+          <i class="bi bi-download me-1"></i>Export CSV HIPAM
+        </button>
+      </div>
+      <div class="card-app-body">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-3">
+            <select id="fAHipamRT" class="form-select form-select-sm" onchange="renderRekapHipam()">
+              <option value="ALL">Semua RT</option>
+              <option value="RT 20">RT 20</option>
+              <option value="RT 21">RT 21</option>
+              <option value="RT 22">RT 22</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <select id="fAHipamStatus" class="form-select form-select-sm" onchange="renderRekapHipam()">
+              <option value="ALL">Semua Status</option>
+              <option value="BELUM">BELUM LUNAS</option>
+              <option value="LUNAS">LUNAS</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6">
+            <input type="text" id="fAHipamCari" class="form-control form-control-sm" placeholder="Cari blok (A-01) atau periode (202612)..." oninput="renderRekapHipam()" />
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Blok</th>
+                <th>RT</th>
+                <th>Periode</th>
+                <th>Pakai</th>
+                <th>Tagihan</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tblRekapHipam"></tbody>
+          </table>
+        </div>
+      </div>`;
+    tab.appendChild(cardHipam);
+  }
+  cardHipam.classList.toggle('hidden', !canSeeHipam);
+}
+
+function renderRekapHipam() {
+  const el = document.getElementById('tblRekapHipam');
+  if (!el) return;
+
+  const rtF = document.getElementById('fAHipamRT')?.value || 'ALL';
+  const stF = document.getElementById('fAHipamStatus')?.value || 'ALL';
+  const q = (document.getElementById('fAHipamCari')?.value || '').toLowerCase();
+  const phoneMap = DASH?.phoneMap || {};
+
+  const rows = (DASH?.meterList || []).slice().reverse().filter(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const matchRT = rtF === 'ALL' || String(m.RT || '').toUpperCase() === rtF;
+    const matchSt = stF === 'ALL' || (stF === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS');
+    const matchQ = !q || String(m.ID_Rumah || '').toLowerCase().includes(q) || String(m.Periode || '').toLowerCase().includes(q);
+    return matchRT && matchSt && matchQ;
+  });
+
+  setHtml('tblRekapHipam', rows.length ? rows.map(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const isLunas = sb === 'LUNAS';
+    const idUp = String(m.ID_Rumah || '').toUpperCase();
+    let waNorm = String(phoneMap[idUp] || '').replace(/\D/g, '');
+    if (waNorm.startsWith('0')) waNorm = '62' + waNorm.slice(1);
+
+    const msg = encodeURIComponent(`Halo Bapak/Ibu warga Blok ${m.ID_Rumah} (${m.RT}), mengingatkan untuk pembayaran tagihan air HIPAM periode ${m.Periode} (pemakaian ${m.Pemakaian_M3} m³) sebesar ${rp(m.Tagihan_Rp)}. Terima kasih.`);
+    const waBtn = (!isLunas && waNorm)
+      ? `<a href="https://wa.me/${waNorm}?text=${msg}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill ms-2 py-0 px-2" title="Kirim Pengingat WA"><i class="bi bi-whatsapp"></i></a>`
+      : '';
+
+    return `<tr>
+      <td class="fw-bold text-nowrap">${m.ID_Rumah}</td>
+      <td class="text-nowrap">${m.RT}</td>
+      <td class="text-nowrap">${m.Periode}</td>
+      <td class="text-nowrap">${m.Pemakaian_M3} m³</td>
+      <td class="text-nowrap fw-semibold">${rp(m.Tagihan_Rp)}</td>
+      <td class="text-nowrap">
+        <span class="badge bg-${isLunas ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span>${waBtn}
+      </td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="text-center text-muted small py-3">Tidak ada data tagihan HIPAM yang cocok.</td></tr>');
+}
+
+function exportRekapHipamCSV() {
+  const phoneMap = DASH?.phoneMap || {};
+  const csv = ['ID_Rumah,RT,No_HP,Periode,Meter_Awal,Meter_Akhir,Pemakaian_M3,Tagihan_Rp,Status_Bayar']
+    .concat((DASH?.meterList || []).map(m => {
+      const hp = phoneMap[String(m.ID_Rumah || '').toUpperCase()] || '';
+      return [m.ID_Rumah, m.RT, hp, m.Periode, m.Meter_Awal, m.Meter_Akhir, m.Pemakaian_M3, m.Tagihan_Rp, m.Status_Bayar].join(',');
+    })).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'Rekap_HIPAM_RW28.csv';
+  a.click();
 }
 
 // ==================== KAS MASUK, RBAC HIPAM & AUTO NOMINAL TUNAI ====================
