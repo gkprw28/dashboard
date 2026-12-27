@@ -603,32 +603,33 @@ function renderKontakPenting() {
     box.className = 'card-app mt-3';
     home.appendChild(box);
   }
-  // Prioritas data dari Spreadsheet (tab Pengaturan_Admin), fallback ke array default
   const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0)
     ? DASH.kontakPenting
     : KONTAK_PENTING;
 
   box.innerHTML = `
-    <div class="d-flex justify-content-between align-items-center mb-2">
-      <h6 class="fw-bold mb-0"><i class="bi bi-telephone-fill text-success me-2"></i>Kontak Penting & Darurat</h6>
+    <div class="card-app-header">
+      <span class="fw-bold"><i class="bi bi-telephone-fill text-success me-2"></i>Kontak Penting & Darurat</span>
       <span class="small text-muted">Klik untuk WhatsApp</span>
     </div>
-    <div class="row g-2">
-      ${listKontak.map(k => `
-        <div class="col-6 col-md-3">
-          <a href="https://wa.me/${k.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
-            <div class="d-flex align-items-center gap-2">
-              <div class="rounded-circle bg-${k.color}-subtle text-${k.color} d-flex align-items-center justify-content-center" style="width:34px;height:34px;flex-shrink:0;">
-                <i class="bi ${k.icon}"></i>
+    <div class="card-app-body">
+      <div class="row g-2">
+        ${listKontak.map(k => `
+          <div class="col-12 col-sm-6 col-md-3">
+            <a href="https://wa.me/${k.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
+              <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle bg-${k.color}-subtle text-${k.color} d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex-shrink:0;">
+                  <i class="bi ${k.icon}"></i>
+                </div>
+                <div class="overflow-hidden" style="min-width:0;">
+                  <div class="fw-bold text-dark small text-truncate">${k.nama}</div>
+                  <div class="text-muted text-truncate" style="font-size:11px;">${k.role}</div>
+                </div>
               </div>
-              <div class="overflow-hidden">
-                <div class="fw-bold text-dark small text-truncate">${k.nama}</div>
-                <div class="text-muted text-truncate" style="font-size:11px;">${k.role}</div>
-              </div>
-            </div>
-          </a>
-        </div>
-      `).join('')}
+            </a>
+          </div>
+        `).join('')}
+      </div>
     </div>
   `;
 }
@@ -639,15 +640,19 @@ function ensureRiwayatFilters() {
   if (listTrx && !document.getElementById('wrapFilterWTrx')) {
     const f = document.createElement('div');
     f.id = 'wrapFilterWTrx';
-    f.className = 'd-flex gap-2 flex-wrap mb-2';
+    f.className = 'row g-2 mb-3';
     f.innerHTML = `
-      <select id="fWTrxStatus" class="form-select form-select-sm" style="max-width:160px;" onchange="renderWTrxList()">
-        <option value="ALL">Semua Status</option>
-        <option value="APPROVED">Approved (Lunas)</option>
-        <option value="PENDING">Pending</option>
-        <option value="REJECTED">Rejected</option>
-      </select>
-      <input type="text" id="fWTrxCari" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari bulan / ket..." oninput="renderWTrxList()" />
+      <div class="col-12 col-sm-4">
+        <select id="fWTrxStatus" class="form-select form-select-sm" onchange="renderWTrxList()">
+          <option value="ALL">Semua Status</option>
+          <option value="APPROVED">Approved (Lunas)</option>
+          <option value="PENDING">Pending</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+      </div>
+      <div class="col-12 col-sm-8">
+        <input type="text" id="fWTrxCari" class="form-control form-control-sm" placeholder="Cari bulan / ket..." oninput="renderWTrxList()" />
+      </div>
     `;
     listTrx.parentNode.insertBefore(f, listTrx);
   }
@@ -655,14 +660,18 @@ function ensureRiwayatFilters() {
   if (listMtr && !document.getElementById('wrapFilterWMeter')) {
     const f = document.createElement('div');
     f.id = 'wrapFilterWMeter';
-    f.className = 'd-flex gap-2 flex-wrap mb-2';
+    f.className = 'row g-2 mb-3';
     f.innerHTML = `
-      <select id="fWMeterStatus" class="form-select form-select-sm" style="max-width:160px;" onchange="renderWMeterList()">
-        <option value="ALL">Semua Status</option>
-        <option value="LUNAS">Lunas</option>
-        <option value="BELUM">Belum Lunas</option>
-      </select>
-      <input type="text" id="fWMeterCari" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari periode (2026-12)..." oninput="renderWMeterList()" />
+      <div class="col-12 col-sm-4">
+        <select id="fWMeterStatus" class="form-select form-select-sm" onchange="renderWMeterList()">
+          <option value="ALL">Semua Status</option>
+          <option value="LUNAS">Lunas</option>
+          <option value="BELUM">Belum Lunas</option>
+        </select>
+      </div>
+      <div class="col-12 col-sm-8">
+        <input type="text" id="fWMeterCari" class="form-control form-control-sm" placeholder="Cari periode (2026-12)..." oninput="renderWMeterList()" />
+      </div>
     `;
     listMtr.parentNode.insertBefore(f, listMtr);
   }
