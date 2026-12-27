@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v16.5 (Kontak Penting dari Pengaturan_Admin) (Universal Embedded Preview + 5 Fitur Warga: Rek/QRIS Copy, Kwitansi Digital, Kontak WA, Filter Riwayat, Banner Pending)
+ * Versi: v16.6 (Full Base + UX Warga: Credit ByU, WA Pre-filled, Mutasi Kas Masked, Project RW, Jadwal Komplek, Multi-Bulan, Preview Bukti, Stepper, Badge Dot, Share WA)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -486,9 +486,7 @@ async function loadDashboard() {
 // ==================== DETAIL SALDO PER COST CENTER (CC) ====================
 function openDetailSaldoCC() {
   const ccList = (DASH && DASH.saldoCC) ? DASH.saldoCC : [];
-  if (!ccList.length) {
-    return Swal.fire('Info', 'Data saldo per Cost Center belum tersedia.', 'info');
-  }
+  if (!ccList.length) return Swal.fire('Info', 'Data saldo per Cost Center belum tersedia.', 'info');
   const totalSaldo = ccList.reduce((sum, c) => sum + Number(c.saldo || 0), 0);
   const rows = ccList.map(c => `
     <tr>
@@ -503,29 +501,43 @@ function openDetailSaldoCC() {
     html: `
       <div class="table-responsive">
         <table class="table table-sm table-bordered align-middle mb-2">
-          <thead class="table-light">
-            <tr>
-              <th>Kode</th>
-              <th>Nama Pos</th>
-              <th class="text-end">Saldo</th>
-            </tr>
-          </thead>
+          <thead class="table-light"><tr><th>Kode</th><th>Nama Pos</th><th class="text-end">Saldo</th></tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot class="table-light">
-            <tr>
-              <th colspan="2" class="text-start">Total Saldo RW</th>
-              <th class="text-end text-primary">${rp(totalSaldo)}</th>
-            </tr>
-          </tfoot>
+          <tfoot class="table-light"><tr><th colspan="2" class="text-start">Total Saldo RW</th><th class="text-end text-primary">${rp(totalSaldo)}</th></tr></tfoot>
         </table>
       </div>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill mt-2" onclick="openMutasiKasTransparan()">
+        <i class="bi bi-list-ul me-1"></i>Lihat Mutasi Kas Terbaru
+      </button>
     `,
     confirmButtonText: 'Tutup',
     confirmButtonColor: '#0d6efd'
   });
 }
 
-// ==================== FITUR 1: INFO REKENING & QRIS DI MODAL BAYAR ====================
+function openMutasiKasTransparan() {
+  const list = (DASH?.trxHistory || []).slice(0, 15);
+  if (!list.length) return Swal.fire('Info', 'Belum ada mutasi kas yang disetujui.', 'info');
+  const rows = list.map(t => {
+    const isOut = String(t.Tipe || '').toUpperCase() === 'KELUAR';
+    const label = isOut ? (t.Keterangan || 'Pengeluaran Kas') : `${t.Mode_Ref || 'Kas Masuk'} (${t.RT || 'RW 28'})`;
+    return `<tr>
+      <td class="text-start small text-nowrap">${t.Tanggal || ''}</td>
+      <td class="text-start small">${label}</td>
+      <td class="text-end small fw-bold ${isOut ? 'text-danger' : 'text-success'}">${isOut ? '-' : '+'}${rp(t.Nominal_Rp)}</td>
+    </tr>`;
+  }).join('');
+  Swal.fire({
+    title: 'Mutasi Kas Transparan RW 28',
+    html: `<div class="small text-muted mb-2">Identitas blok/warga otomatis disamarkan demi privasi.</div>
+      <div class="table-responsive"><table class="table table-sm table-striped align-middle">
+      <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Nominal</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`,
+    confirmButtonText: 'Tutup'
+  });
+}
+
+// ==================== INFO REKENING & QRIS DI MODAL BAYAR ====================
 function renderInfoRekeningTujuan() {
   const modalBody = document.querySelector('#modalUploadBayar .modal-body');
   if (!modalBody) return;
@@ -553,7 +565,21 @@ function renderInfoRekeningTujuan() {
   `;
 }
 
-// ==================== FITUR 2: CETAK KWITANSI DIGITAL ====================
+// ==================== PREVIEW FOTO BUKTI INSTAN ====================
+function previewBuktiUpload(input) {
+  const wrap = document.getElementById('wrapPrevBukti');
+  const img = document.getElementById('imgPrevBukti');
+  if (!wrap || !img) return;
+  if (input && input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (e) => { img.src = e.target.result; wrap.classList.remove('hidden'); };
+    reader.readAsDataURL(input.files[0]);
+  } else {
+    wrap.classList.add('hidden');
+  }
+}
+
+// ==================== CETAK KWITANSI DIGITAL ====================
 function cetakKwitansi(id) {
   const pool = [...(DASH?.pendingTrx || []), ...(DASH?.trxHistory || []), ...(DASH?.myTrx || [])];
   const t = pool.find(x => x.ID_Transaksi === id);
@@ -592,11 +618,10 @@ function cetakKwitansi(id) {
   w.document.close();
 }
 
-// ==================== FITUR 3: DIREKTORI KONTAK PENTING (WA) ====================
+// ==================== DIREKTORI KONTAK PENTING (WA PRE-FILLED + CREDIT BYU) ====================
 function renderKontakPenting() {
   const home = document.getElementById('wPageHome');
   if (!home) return;
-
   let box = document.getElementById('boxKontakPentingWarga');
   if (!box) {
     box = document.createElement('div');
@@ -604,17 +629,16 @@ function renderKontakPenting() {
     box.className = 'card-app mt-3';
     home.appendChild(box);
   }
-
   const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0)
-    ? DASH.kontakPenting
-    : KONTAK_PENTING;
+    ? DASH.kontakPenting : KONTAK_PENTING;
 
-  // Pisahkan Orchestrator (ByU) dari daftar kontak pengurus
   const orchestrator = listKontak.find(k =>
     String(k.role || '').toLowerCase().includes('orchestrator') ||
     String(k.nama || '').toLowerCase() === 'byu'
   );
   const kontakLain = listKontak.filter(k => k !== orchestrator);
+  const blokTxt = SESSION?.id_rumah ? `Blok ${SESSION.id_rumah} (${SESSION.rt || 'RW 28'})` : 'warga RW 28';
+  const waMsg = encodeURIComponent(`Halo Pengurus, saya ${blokTxt}. Mohon bantuan terkait...`);
 
   box.innerHTML = `
     <div class="card-app-header">
@@ -625,7 +649,7 @@ function renderKontakPenting() {
       <div class="row g-2">
         ${kontakLain.map(k => `
           <div class="col-12 col-sm-6 col-md-3">
-            <a href="https://wa.me/${k.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
+            <a href="https://wa.me/${k.wa}?text=${waMsg}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
               <div class="d-flex align-items-center gap-2">
                 <div class="rounded-circle bg-${k.color}-subtle text-${k.color} d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex-shrink:0;">
                   <i class="bi ${k.icon}"></i>
@@ -642,7 +666,6 @@ function renderKontakPenting() {
     </div>
   `;
 
-  // Card Kredit Orchestrator tersendiri di bawah Kontak Penting
   let creditBox = document.getElementById('boxCreditOrchestrator');
   if (orchestrator) {
     if (!creditBox) {
@@ -652,7 +675,7 @@ function renderKontakPenting() {
       box.insertAdjacentElement('afterend', creditBox);
     }
     creditBox.innerHTML = `
-      <a href="https://wa.me/${orchestrator.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block">
+      <a href="https://wa.me/${orchestrator.wa}?text=${encodeURIComponent('Halo ByU (Orchestrator Portal RW 28), saya ' + blokTxt + '...')}" target="_blank" rel="noopener" class="text-decoration-none d-block">
         <div class="card-app mb-0 border-0" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #fff;">
           <div class="card-app-body py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="d-flex align-items-center gap-3">
@@ -674,7 +697,67 @@ function renderKontakPenting() {
   }
 }
 
-// ==================== FITUR 4: FILTER RIWAYAT PEMBAYARAN & METERAN ====================
+// ==================== INFO JADWAL KOMPLEK & PROGRESS PROJECT RW ====================
+function renderInfoLingkunganDanProject() {
+  const home = document.getElementById('wPageHome');
+  if (!home) return;
+
+  const projs = (DASH?.projectList || []).slice(0, 4);
+  let projBox = document.getElementById('boxProjectWarga');
+  if (projs.length) {
+    if (!projBox) {
+      projBox = document.createElement('div');
+      projBox.id = 'boxProjectWarga';
+      projBox.className = 'card-app mt-3';
+      const kp = document.getElementById('boxKontakPentingWarga');
+      if (kp) kp.parentNode.insertBefore(projBox, kp);
+      else home.appendChild(projBox);
+    }
+    projBox.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-kanban-fill text-primary me-2"></i>Progress Project RW 28</span><span class="small text-muted">Transparansi Dana</span></div>
+      <div class="card-app-body">
+        ${projs.map(p => {
+          const est = Math.max(1, Number(p.Est_Anggaran_Rp || 0));
+          const real = Number(p.Realisasi_Rp || 0);
+          const pct = Math.min(100, Math.round((real / est) * 100));
+          return `<div class="mb-3 last-mb-0">
+            <div class="d-flex justify-content-between small fw-semibold mb-1">
+              <span>${p.Nama_Project} <span class="badge bg-light text-dark border ms-1">${p.RT_Scope || 'RW 28'}</span></span>
+              <span class="text-primary">${pct}%</span>
+            </div>
+            <div class="progress" style="height:8px;border-radius:99px;"><div class="progress-bar bg-${pct >= 100 ? 'success' : 'primary'}" style="width:${pct}%"></div></div>
+            <div class="small text-muted mt-1">Realisasi: <strong>${rp(real)}</strong> dari Est. ${rp(est)}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  let jBox = document.getElementById('boxJadwalKomplek');
+  if (!jBox) {
+    jBox = document.createElement('div');
+    jBox.id = 'boxJadwalKomplek';
+    jBox.className = 'card-app mt-3';
+    const kp = document.getElementById('boxKontakPentingWarga');
+    if (kp) kp.insertAdjacentElement('afterend', jBox);
+    else home.appendChild(jBox);
+  }
+  jBox.innerHTML = `
+    <div class="card-app-header" style="cursor:pointer;" onclick="document.getElementById('bodyJadwalKomplek').classList.toggle('hidden')">
+      <span class="fw-bold"><i class="bi bi-calendar-week text-info me-2"></i>Jadwal & Tata Tertib Komplek</span>
+      <span class="small text-muted">Klik untuk buka/tutup <i class="bi bi-chevron-down"></i></span>
+    </div>
+    <div class="card-app-body hidden" id="bodyJadwalKomplek">
+      <ul class="list-unstyled small mb-0">
+        <li class="mb-2"><i class="bi bi-trash3 text-success me-2"></i><strong>Angkut Sampah:</strong> Senin, Rabu, Jumat (pagi hari).</li>
+        <li class="mb-2"><i class="bi bi-hammer text-warning me-2"></i><strong>Jam Renovasi / Kerja Berat:</strong> Senin–Sabtu, 08.00–17.00 WIB (Minggu & Hari Besar tenang).</li>
+        <li><i class="bi bi-shield-check text-primary me-2"></i><strong>Lapor Tamu 1×24 Jam:</strong> Gunakan menu <em>Lapor & Surat → Lapor Tamu</em> jika ada tamu menginap atau tukang.</li>
+      </ul>
+    </div>
+  `;
+}
+
+// ==================== FILTER RIWAYAT PEMBAYARAN & METERAN ====================
 function ensureRiwayatFilters() {
   const listTrx = document.getElementById('listWTrx');
   if (listTrx && !document.getElementById('wrapFilterWTrx')) {
@@ -740,7 +823,7 @@ function renderWMeterList() {
   setHtml('listWMeter', mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`).join('') : '<div class="text-muted small">Tidak ada data meter air yang cocok.</div>');
 }
 
-// ==================== FITUR 5: BANNER INDIKATOR PENDING DI TAB BAYAR ====================
+// ==================== BANNER INDIKATOR PENDING DI TAB BAYAR ====================
 function renderBannerPendingWarga() {
   const bayarPage = document.getElementById('wPageBayar');
   if (!bayarPage) return;
@@ -777,10 +860,7 @@ function openDetailTagihan(mode) {
   }
   if (mode === 'IURAN_RT') title = 'Rincian Iuran RT Belum Bayar';
   if (mode === 'HIPAM') title = 'Rincian Tagihan HIPAM Belum Bayar';
-
-  if (!rows) {
-    return Swal.fire('Lunas', 'Tidak ada tunggakan pada kategori ini.', 'success');
-  }
+  if (!rows) return Swal.fire('Lunas', 'Tidak ada tunggakan pada kategori ini.', 'success');
   Swal.fire({
     title,
     html: `<div class="table-responsive"><table class="table table-sm table-bordered align-middle"><tbody>${rows}</tbody></table></div>`,
@@ -795,7 +875,7 @@ function openModalUploadBayar() {
   if (el) new bootstrap.Modal(el).show();
 }
 
-// ==================== PENGUMUMAN BOARD FULL COLOR + MODAL DETAIL ====================
+// ==================== PENGUMUMAN BOARD + SHARE WA ====================
 function renderPengumumanBoard(pList) {
   showEl('boxPengumumanWarga', pList.length > 0);
   if (!pList.length) return;
@@ -832,6 +912,7 @@ function renderPengumumanBoard(pList) {
 function openDetailPengumuman(idx) {
   const p = (DASH?.pengumuman || [])[idx];
   if (!p) return;
+  const waShareText = encodeURIComponent(`*PENGUMUMAN RW 28 GRAND KENCANA T1*\n*${p.Judul}*\n\n${p.Isi || ''}\n\n_(Info dari Portal Warga)_`);
   const html = `
     <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${p.Tanggal || ''}</span></div>
     <h5 class="fw-bold mb-2">${p.Judul}</h5>
@@ -839,9 +920,11 @@ function openDetailPengumuman(idx) {
     <div class="p-3 bg-light rounded-3" style="white-space: pre-wrap;">${p.Isi || ''}</div>
     ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${p.Berlaku_Sampai}</div>` : ''}
   `;
-  showModalPreview('<i class="bi bi-megaphone-fill me-2"></i>Detail Pengumuman', html);
+  const footer = `<a href="https://wa.me/?text=${waShareText}" target="_blank" rel="noopener" class="btn btn-success rounded-pill px-3"><i class="bi bi-whatsapp me-1"></i>Share ke WA</a><button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>`;
+  showModalPreview('<i class="bi bi-megaphone-fill me-2"></i>Detail Pengumuman', html, footer);
 }
 
+// ==================== DASHBOARD WARGA ====================
 function renderWargaDashboard() {
   renderPengumumanBoard(DASH.pengumuman || []);
 
@@ -849,13 +932,19 @@ function renderWargaDashboard() {
   setText('wHomeTotal', rp(info.totalAkumulasi));
   setText('wHomeTagihanInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan bulan ini lunas!');
   setText('wKpiTotal', rp(info.totalAkumulasi));
-  setText('wKpiInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan lunas!');
   setText('wKpiIuran', rp(info.iuranTotal));
   setText('wKpiIuranStatus', info.iuranTotal > 0 ? 'Belum Lunas' : 'Lunas');
   setText('wKpiHipam', rp(info.hipamTotal));
   setText('wKpiHipamStatus', info.hipamTotal > 0 ? 'Belum Lunas' : 'Lunas');
 
-  // Checklist Kelengkapan Data
+  const todayDate = new Date().getDate();
+  const tagihanCard = document.querySelector('#colHomeTagihan .kpi-card');
+  if (tagihanCard && info.totalAkumulasi > 0 && todayDate > 15) {
+    tagihanCard.classList.remove('kpi-grad-teal');
+    tagihanCard.classList.add('kpi-grad-amber');
+    setText('wHomeTagihanInfo', 'Melewati jatuh tempo tgl 15 — mohon segera dilunasi');
+  }
+
   const kd = DASH.kelengkapanData;
   const colCheck = document.getElementById('colHomeChecklist');
   const colTagihan = document.getElementById('colHomeTagihan');
@@ -885,6 +974,7 @@ function renderWargaDashboard() {
   syncNominalWarga();
   renderBannerPendingWarga();
   renderKontakPenting();
+  renderInfoLingkunganDanProject();
   ensureRiwayatFilters();
   renderWTrxList();
   renderWMeterList();
@@ -894,15 +984,39 @@ function renderWargaDashboard() {
 
   const upd = DASH.myUpdateData || [];
   setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${u.Tanggal} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${u.Status === 'APPROVED' ? 'success' : u.Status === 'REJECTED' ? 'danger' : 'warning text-dark'} rounded-pill">${u.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${u.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
+
+  const addDot = (page, show) => {
+    const btn = document.querySelector(`.hero-nav-btn[data-page="${page}"]`);
+    if (!btn) return;
+    let dot = btn.querySelector('.nav-dot-notif');
+    if (show) {
+      if (!dot) {
+        dot = document.createElement('span');
+        dot.className = 'nav-dot-notif position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-light rounded-circle';
+        dot.style.marginTop = '8px'; dot.style.marginRight = '8px';
+        btn.style.position = 'relative';
+        btn.appendChild(dot);
+      }
+    } else if (dot) {
+      dot.remove();
+    }
+  };
+  addDot('bayar', Number(info.totalAkumulasi || 0) > 0);
+  addDot('profil', DASH?.kelengkapanData && !DASH.kelengkapanData.isComplete);
 }
 
 function syncNominalWarga() {
   if (!DASH) return;
   const bJenis = document.getElementById('bJenis');
   const bNominal = document.getElementById('bNominal');
+  const bJml = document.getElementById('bJmlBulan');
   if (!bJenis || !bNominal) return;
   const j = bJenis.value;
-  bNominal.value = j === 'IURAN_RT' ? (DASH.activeTarif?.iuran_rt || 40000) : (j === 'HIPAM' ? (DASH.tagihanInfo?.hipamTotal || 0) : '');
+  if (bJml) bJml.disabled = (j !== 'IURAN_RT');
+  const mult = (j === 'IURAN_RT' && bJml) ? Math.max(1, Number(bJml.value || 1)) : 1;
+  if (j === 'IURAN_RT') bNominal.value = (DASH.activeTarif?.iuran_rt || 40000) * mult;
+  else if (j === 'HIPAM') bNominal.value = DASH.tagihanInfo?.hipamTotal || 0;
+  else bNominal.value = '';
   renderInfoRekeningTujuan();
 }
 
@@ -1127,7 +1241,6 @@ async function loadMyProfile() {
   const isPemilikLogin = p.login_as === 'PEMILIK';
   const isKontrak = p.status_hunian === 'KONTRAK';
 
-  // Cardboard 1: Data Pemilik
   if (document.getElementById('pmNama')) document.getElementById('pmNama').value = p.pemilik?.nama || '';
   if (document.getElementById('pmHp')) document.getElementById('pmHp').value = p.pemilik?.no_hp || '';
   if (document.getElementById('pmDob')) document.getElementById('pmDob').value = p.pemilik?.tgl_lahir || '';
@@ -1140,7 +1253,6 @@ async function loadMyProfile() {
     setHtml('prevPmKk', renderEmbedThumb(p.pemilik?.link_kk, 'Lihat KK Tersimpan'));
   }
 
-  // Cardboard 2: Status Kontrak & Data Penghuni
   const chk = document.getElementById('chkKontrak');
   if (chk) { chk.checked = isKontrak; chk.disabled = true; }
   const penRT = document.getElementById('pPenanggungRT');
@@ -1251,6 +1363,8 @@ async function handleSubmitBayar(e) {
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
   if (res.ok) {
     e.target.reset();
+    const prevWrap = document.getElementById('wrapPrevBukti');
+    if (prevWrap) prevWrap.classList.add('hidden');
     const modalEl = document.getElementById('modalUploadBayar');
     const inst = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
     if (inst) inst.hide();

@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Grand Kencana T1 (RW 28) — v16.5</title>
+  <title>Grand Kencana T1 (RW 28) — v16.6</title>
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Grand Kencana" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -128,7 +132,10 @@
     <div id="viewWarga" class="hidden">
       <div class="hero-warga d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div><div class="small opacity-75 mb-1"><i class="bi bi-geo-alt-fill me-1"></i>Grand Kencana T1 • RW 28</div><h4 class="fw-bold mb-1" id="wHeroGreeting">Halo, Warga!</h4><div class="small opacity-90" id="wHeroRoleBadge">Portal Digital Warga</div></div>
-        <span class="badge bg-light text-dark px-3 py-2 rounded-pill fs-6" id="wHeroBlok">-</span>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2" title="Refresh Data" onclick="loadDashboard()"><i class="bi bi-arrow-clockwise"></i></button>
+          <span class="badge bg-light text-dark px-3 py-2 rounded-pill fs-6" id="wHeroBlok">-</span>
+        </div>
       </div>
 
       <!-- 1. HOME -->
@@ -198,7 +205,7 @@
           <div class="card-app-body">
             <form onsubmit="handleSubmitTiket(event)">
               <div class="row g-3">
-                <div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tJenis" onchange="toggleJenisSurat()"><option value="LAPORAN">Laporan Lingkungan</option><option value="SURAT">Surat Pengantar RT/RW</option></select></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tJenis" onchange="toggleJenisSurat()"><option value="LAPORAN">Laporan Lingkungan</option><option value="SURAT">Surat Pengantar RT/RW</option><option value="LAPOR_TAMU">Lapor Tamu / Tukang 1x24 Jam</option></select></div>
                 <div class="col-md-8 hidden" id="wrapJenisSurat"><label class="form-label small fw-semibold">Pilih Jenis / Tujuan Surat</label><select class="form-select" id="tJenisSurat" onchange="syncJudulSurat()"><option value="">-- Pilih Jenis Surat --</option><option value="Surat Pengantar Pembuatan / Perpanjangan KTP">KTP</option><option value="Surat Pengantar Pembuatan / Perubahan KK">KK</option><option value="Surat Keterangan Domisili">Domisili</option><option value="Surat Keterangan Tidak Mampu (SKTM)">SKTM</option><option value="Surat Keterangan Usaha (SKU)">SKU</option><option value="Surat Pengantar SKCK">SKCK</option><option value="Surat Pengantar Nikah (N1/N2/N4)">Nikah</option><option value="Surat Keterangan Kelahiran">Kelahiran</option><option value="Surat Keterangan Kematian">Kematian</option><option value="Surat Keterangan Pindah / Datang">Pindah / Datang</option><option value="Surat Izin Keramaian">Izin Keramaian</option><option value="Surat Pengantar Kehilangan">Kehilangan</option><option value="Surat Keterangan Belum Menikah">Belum Menikah</option><option value="Lainnya">Lainnya</option></select></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Judul / Keperluan</label><input type="text" class="form-control" id="tJudul" required /></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Deskripsi</label><textarea class="form-control" id="tDesc" rows="3" required></textarea></div>
@@ -450,7 +457,8 @@
   </div>
 
   <!-- MODAL UPLOAD BAYAR -->
-  <div class="modal fade" id="modalUploadBayar" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content rounded-4 border-0"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold">Upload Bukti Pembayaran</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body"><form onsubmit="handleSubmitBayar(event)"><div class="row g-3"><div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="bJenis" onchange="syncNominalWarga()"><option value="IURAN_RT">Iuran RT</option><option value="HIPAM">HIPAM</option><option value="DONASI">Donasi</option></select></div><div class="col-md-4"><label class="form-label small fw-semibold">Periode</label><input type="month" class="form-control" id="bPeriode" required /></div><div class="col-md-4"><label class="form-label small fw-semibold">Metode</label><select class="form-select" id="bMetode"><option value="TRANSFER">Transfer / QRIS</option><option value="CASH">Tunai</option></select></div><div class="col-md-6"><label class="form-label small fw-semibold">Nominal</label><input type="number" class="form-control" id="bNominal" required /></div><div class="col-md-6"><label class="form-label small fw-semibold">Foto Bukti</label><input type="file" class="form-control" id="bFoto" accept="image/*" required /></div><div class="col-12"><label class="form-label small fw-semibold">Keterangan</label><input type="text" class="form-control" id="bKet" /></div></div><div class="mt-3 text-end"><button type="submit" class="btn btn-brand rounded-pill px-4">Kirim Bukti</button></div></form></div></div></div></div>
+  <div class="modal fade" id="modalUploadBayar" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content rounded-4 border-0"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold">Upload Bukti Pembayaran</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body"><form onsubmit="handleSubmitBayar(event)"><div class="row g-3"><div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="bJenis" onchange="syncNominalWarga()"><option value="IURAN_RT">Iuran RT</option><option value="HIPAM">HIPAM</option><option value="DONASI">Donasi</option></select></div><div class="col-md-4"><label class="form-label small fw-semibold">Periode</label><input type="month" class="form-control" id="bPeriode" required /></div><div class="col-md-4"><label class="form-label small fw-semibold">Metode</label><select class="form-select" id="bMetode"><option value="TRANSFER">Transfer / QRIS</option><option value="CASH">Tunai</option></select></div><div class="col-6 col-md-3"><label class="form-label small fw-semibold">Jml Bulan</label><select class="form-select" id="bJmlBulan" onchange="syncNominalWarga()"><option value="1">1 Bln</option><option value="3">3 Bln</option><option value="6">6 Bln</option><option value="12">12 Bln</option></select></div>
+              <div class="col-6 col-md-3"><label class="form-label small fw-semibold">Nominal</label><input type="number" class="form-control" id="bNominal" required /></div><div class="col-md-6"><label class="form-label small fw-semibold">Foto Bukti</label><input type="file" class="form-control" id="bFoto" accept="image/*" required onchange="previewBuktiUpload(this)" /><div id="wrapPrevBukti" class="mt-2 hidden"><img id="imgPrevBukti" class="doc-thumb" alt="Preview Bukti" /></div></div><div class="col-12"><label class="form-label small fw-semibold">Keterangan</label><input type="text" class="form-control" id="bKet" /></div></div><div class="mt-3 text-end"><button type="submit" class="btn btn-brand rounded-pill px-4">Kirim Bukti</button></div></form></div></div></div></div>
 
   <!-- MODAL PREVIEW UNIVERSAL -->
   <div class="modal fade" id="modalPreview" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4 border-0"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold" id="modalPreviewTitle">Preview Detail</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body" id="modalPreviewBody"></div><div class="modal-footer bg-light" id="modalPreviewFooter"><button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button></div></div></div></div>
