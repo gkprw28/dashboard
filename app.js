@@ -51,6 +51,27 @@ function getStoredSession() { try { return JSON.parse(localStorage.getItem(SESSI
 function saveSession(obj) { SESSION = obj; localStorage.setItem(SESSION_KEY, JSON.stringify(obj)); }
 function clearSession() { SESSION = null; localStorage.removeItem(SESSION_KEY); }
 function rp(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
+function fmtTgl(val) {
+  if (!val) return '-';
+  const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const s = String(val).trim();
+
+  // Jika format string dari backend: "2026-12-27 14:06:12" atau "2026-12-27"
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (m && !s.endsWith('Z')) {
+    const tgl = `${m[3]} ${bulan[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+    return (m[4] && m[5]) ? `${tgl} • ${m[4]}:${m[5]} WIB` : tgl;
+  }
+
+  // Jika format ISO UTC dari Google Sheets: "2026-12-27T08:00:00.000Z"
+  const d = new Date(val);
+  if (!isNaN(d.getTime())) {
+    const tgl = `${String(d.getDate()).padStart(2, '0')} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+    const jam = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `${tgl} • ${jam} WIB`;
+  }
+  return s;
+}
 function showEl(id, show) { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !show); }
 function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function setHtml(id, val) { const el = document.getElementById(id); if (el) el.innerHTML = val; }
