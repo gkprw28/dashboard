@@ -1,10 +1,39 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v16.3 (Universal Embedded Image Preview + Hero Nav + 2-Cardboard Profil + CC-P + Fix Null/aria-hidden)
+ * Versi: v16.5 (Kontak Penting dari Pengaturan_Admin) (Universal Embedded Preview + 5 Fitur Warga: Rek/QRIS Copy, Kwitansi Digital, Kontak WA, Filter Riwayat, Banner Pending)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
 const ADMIN_TOKEN = '28';
+
+// ==================== KONFIGURASI REKENING & KONTAK (EDIT SESUAI DATA ASLI RW 28) ====================
+const REKENING_TUJUAN = {
+  IURAN_RT: {
+    bank: 'BCA',
+    no_rek: '1234567890',
+    atas_nama: 'Kas RT/RW 28 Grand Kencana',
+    qris_url: '' // Isi URL gambar QRIS jika ada (link Drive/HTTPS)
+  },
+  HIPAM: {
+    bank: 'BRI',
+    no_rek: '0987654321',
+    atas_nama: 'Pengelola HIPAM RW 28',
+    qris_url: ''
+  },
+  DEFAULT: {
+    bank: 'BCA',
+    no_rek: '1234567890',
+    atas_nama: 'Kas RT/RW 28 Grand Kencana',
+    qris_url: ''
+  }
+};
+
+const KONTAK_PENTING = [
+  { nama: 'Ketua RW 28', role: 'Pengurus RW', wa: '6281200000001', icon: 'bi-person-badge-fill', color: 'primary' },
+  { nama: 'Bendahara RW', role: 'Iuran & Kas', wa: '6281200000002', icon: 'bi-wallet2', color: 'success' },
+  { nama: 'Petugas HIPAM', role: 'Air & Meteran', wa: '6281200000003', icon: 'bi-droplet-fill', color: 'info' },
+  { nama: 'Pos Keamanan', role: 'Darurat / Satpam 24 Jam', wa: '6281200000004', icon: 'bi-shield-check', color: 'danger' }
+];
 
 const urlParams = new URLSearchParams(window.location.search);
 const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
@@ -26,6 +55,22 @@ function showEl(id, show) { const el = document.getElementById(id); if (el) el.c
 function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function setHtml(id, val) { const el = document.getElementById(id); if (el) el.innerHTML = val; }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
+
+// ==================== COPY TEXT HELPER ====================
+function copyText(text, label = 'Disalin!') {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => toast('success', label)).catch(() => fallbackCopy(text, label));
+  } else {
+    fallbackCopy(text, label);
+  }
+}
+function fallbackCopy(text, label) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { document.execCommand('copy'); toast('success', label); } catch (e) { toast('error', 'Gagal menyalin'); }
+  document.body.removeChild(ta);
+}
 
 // ==================== UNIVERSAL EMBEDDED IMAGE HELPER ====================
 function toEmbedImgUrl(url) {
@@ -480,6 +525,192 @@ function openDetailSaldoCC() {
   });
 }
 
+// ==================== FITUR 1: INFO REKENING & QRIS DI MODAL BAYAR ====================
+function renderInfoRekeningTujuan() {
+  const modalBody = document.querySelector('#modalUploadBayar .modal-body');
+  if (!modalBody) return;
+  let box = document.getElementById('boxInfoRekening');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'boxInfoRekening';
+    box.className = 'alert alert-primary border-0 rounded-3 p-3 mb-3 small';
+    modalBody.insertBefore(box, modalBody.firstChild);
+  }
+  const j = document.getElementById('bJenis')?.value || 'IURAN_RT';
+  const r = REKENING_TUJUAN[j] || REKENING_TUJUAN.DEFAULT;
+  box.innerHTML = `
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-bold mb-1"><i class="bi bi-bank me-1"></i>Tujuan Transfer (${j === 'HIPAM' ? 'HIPAM' : 'Iuran RT/RW'})</div>
+        <div>Bank: <strong>${r.bank}</strong> • No. Rek: <strong id="rekNumText">${r.no_rek}</strong></div>
+        <div class="text-muted">a.n. ${r.atas_nama}</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 text-nowrap" onclick="copyText('${r.no_rek}', 'Nomor rekening disalin!')">
+        <i class="bi bi-clipboard me-1"></i>Copy
+      </button>
+    </div>
+    ${r.qris_url ? `<div class="mt-2 text-center"><img src="${toEmbedImgUrl(r.qris_url)}" class="img-fluid rounded border" style="max-height:180px;" alt="QRIS" onerror="this.style.display='none'" /></div>` : ''}
+  `;
+}
+
+// ==================== FITUR 2: CETAK KWITANSI DIGITAL ====================
+function cetakKwitansi(id) {
+  const pool = [...(DASH?.pendingTrx || []), ...(DASH?.trxHistory || []), ...(DASH?.myTrx || [])];
+  const t = pool.find(x => x.ID_Transaksi === id);
+  if (!t) return;
+  const w = window.open('', '_blank', 'width=720,height=600');
+  if (!w) return Swal.fire('Info', 'Izinkan pop-up browser untuk mencetak kwitansi.', 'info');
+  w.document.write(`
+    <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Kwitansi ${t.ID_Transaksi}</title>
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; padding: 24px; color: #1e293b; }
+      .box { border: 2px solid #0d6efd; border-radius: 12px; padding: 24px; max-width: 640px; margin: 0 auto; position: relative; }
+      .hdr { display: flex; justify-content: space-between; border-bottom: 2px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 16px; }
+      .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+      .amt { font-size: 22px; font-weight: 800; color: #198754; background: #ecfdf5; padding: 10px 14px; border-radius: 8px; text-align: center; margin: 16px 0; }
+      .stamp { position: absolute; right: 28px; bottom: 28px; border: 3px solid #198754; color: #198754; font-weight: 800; padding: 6px 14px; border-radius: 8px; transform: rotate(-10deg); font-size: 18px; letter-spacing: 2px; opacity: 0.85; }
+      @media print { .no-print { display: none; } }
+    </style></head><body>
+      <div class="box">
+        <div class="hdr">
+          <div><div style="font-size:18px;font-weight:800;color:#0d6efd;">GRAND KENCANA T1 — RW 28</div><div style="font-size:12px;color:#64748b;">Bukti Pembayaran Digital Resmi</div></div>
+          <div style="text-align:right;font-size:12px;"><strong>${t.ID_Transaksi}</strong><br/>${t.Tanggal || ''}</div>
+        </div>
+        <div class="row"><span>Blok / RT</span><strong>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</strong></div>
+        <div class="row"><span>Jenis Pembayaran</span><strong>${t.Mode_Ref || '-'}</strong></div>
+        <div class="row"><span>Metode</span><strong>${t.Metode || '-'}</strong></div>
+        <div class="row"><span>Keterangan</span><strong>${t.Keterangan || '-'}</strong></div>
+        <div class="amt">${rp(t.Nominal_Rp)}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:20px;">Status: <strong>${t.Status_Verif}</strong> • Dicetak pada ${new Date().toLocaleString('id-ID')}</div>
+        <div class="stamp">LUNAS</div>
+      </div>
+      <div class="no-print" style="text-align:center;margin-top:16px;">
+        <button onclick="window.print()" style="padding:10px 24px;background:#0d6efd;color:#fff;border:none;border-radius:999px;font-weight:600;cursor:pointer;">Cetak / Simpan PDF</button>
+      </div>
+    </body></html>
+  `);
+  w.document.close();
+}
+
+// ==================== FITUR 3: DIREKTORI KONTAK PENTING (WA) ====================
+function renderKontakPenting() {
+  const home = document.getElementById('wPageHome');
+  if (!home) return;
+  let box = document.getElementById('boxKontakPentingWarga');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'boxKontakPentingWarga';
+    box.className = 'card-app mt-3';
+    home.appendChild(box);
+  }
+  // Prioritas data dari Spreadsheet (tab Pengaturan_Admin), fallback ke array default
+  const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0)
+    ? DASH.kontakPenting
+    : KONTAK_PENTING;
+
+  box.innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="fw-bold mb-0"><i class="bi bi-telephone-fill text-success me-2"></i>Kontak Penting & Darurat</h6>
+      <span class="small text-muted">Klik untuk WhatsApp</span>
+    </div>
+    <div class="row g-2">
+      ${listKontak.map(k => `
+        <div class="col-6 col-md-3">
+          <a href="https://wa.me/${k.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
+            <div class="d-flex align-items-center gap-2">
+              <div class="rounded-circle bg-${k.color}-subtle text-${k.color} d-flex align-items-center justify-content-center" style="width:34px;height:34px;flex-shrink:0;">
+                <i class="bi ${k.icon}"></i>
+              </div>
+              <div class="overflow-hidden">
+                <div class="fw-bold text-dark small text-truncate">${k.nama}</div>
+                <div class="text-muted text-truncate" style="font-size:11px;">${k.role}</div>
+              </div>
+            </div>
+          </a>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ==================== FITUR 4: FILTER RIWAYAT PEMBAYARAN & METERAN ====================
+function ensureRiwayatFilters() {
+  const listTrx = document.getElementById('listWTrx');
+  if (listTrx && !document.getElementById('wrapFilterWTrx')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterWTrx';
+    f.className = 'd-flex gap-2 flex-wrap mb-2';
+    f.innerHTML = `
+      <select id="fWTrxStatus" class="form-select form-select-sm" style="max-width:160px;" onchange="renderWTrxList()">
+        <option value="ALL">Semua Status</option>
+        <option value="APPROVED">Approved (Lunas)</option>
+        <option value="PENDING">Pending</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+      <input type="text" id="fWTrxCari" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari bulan / ket..." oninput="renderWTrxList()" />
+    `;
+    listTrx.parentNode.insertBefore(f, listTrx);
+  }
+  const listMtr = document.getElementById('listWMeter');
+  if (listMtr && !document.getElementById('wrapFilterWMeter')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterWMeter';
+    f.className = 'd-flex gap-2 flex-wrap mb-2';
+    f.innerHTML = `
+      <select id="fWMeterStatus" class="form-select form-select-sm" style="max-width:160px;" onchange="renderWMeterList()">
+        <option value="ALL">Semua Status</option>
+        <option value="LUNAS">Lunas</option>
+        <option value="BELUM">Belum Lunas</option>
+      </select>
+      <input type="text" id="fWMeterCari" class="form-control form-control-sm" style="max-width:220px;" placeholder="Cari periode (2026-12)..." oninput="renderWMeterList()" />
+    `;
+    listMtr.parentNode.insertBefore(f, listMtr);
+  }
+}
+
+function renderWTrxList() {
+  const stFilter = document.getElementById('fWTrxStatus')?.value || 'ALL';
+  const q = (document.getElementById('fWTrxCari')?.value || '').toLowerCase();
+  const trx = (DASH?.myTrx || []).filter(t => {
+    const matchSt = stFilter === 'ALL' || String(t.Status_Verif || '').toUpperCase() === stFilter;
+    const matchQ = !q || String(t.Tanggal || '').toLowerCase().includes(q) || String(t.Keterangan || '').toLowerCase().includes(q) || String(t.Mode_Ref || '').toLowerCase().includes(q);
+    return matchSt && matchQ;
+  });
+  setHtml('listWTrx', trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${t.Tanggal} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${t.Status_Verif === 'APPROVED' ? `<button class="btn btn-sm btn-outline-success rounded-pill" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Kwitansi</button>` : ''}${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Tidak ada riwayat pembayaran yang cocok.</div>');
+}
+
+function renderWMeterList() {
+  const stFilter = document.getElementById('fWMeterStatus')?.value || 'ALL';
+  const q = (document.getElementById('fWMeterCari')?.value || '').toLowerCase();
+  const mtr = (DASH?.myMeter || []).filter(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const matchSt = stFilter === 'ALL' || (stFilter === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS');
+    const matchQ = !q || String(m.Periode || '').toLowerCase().includes(q);
+    return matchSt && matchQ;
+  });
+  setHtml('listWMeter', mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`).join('') : '<div class="text-muted small">Tidak ada data meter air yang cocok.</div>');
+}
+
+// ==================== FITUR 5: BANNER INDIKATOR PENDING DI TAB BAYAR ====================
+function renderBannerPendingWarga() {
+  const bayarPage = document.getElementById('wPageBayar');
+  if (!bayarPage) return;
+  let banner = document.getElementById('bannerPendingBayarWarga');
+  const pendings = (DASH?.myTrx || []).filter(t => String(t.Status_Verif || '').toUpperCase() === 'PENDING');
+  if (!pendings.length) {
+    if (banner) banner.remove();
+    return;
+  }
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'bannerPendingBayarWarga';
+    banner.className = 'alert alert-warning border-0 rounded-3 d-flex align-items-start gap-2 mb-3';
+    bayarPage.insertBefore(banner, bayarPage.firstChild);
+  }
+  const listTxt = pendings.map(p => `<strong>${p.Mode_Ref} (${rp(p.Nominal_Rp)})</strong>`).join(', ');
+  banner.innerHTML = `<i class="bi bi-hourglass-split fs-5 mt-1"></i><div class="small">Pembayaran ${listTxt} sedang <strong>menunggu verifikasi pengurus</strong>. Mohon tidak mengunggah ulang agar tidak dobel.</div>`;
+}
+
 // ==================== DETAIL TAGIHAN & MODAL UPLOAD BAYAR ====================
 function openDetailTagihan(mode) {
   const info = DASH?.tagihanInfo || {};
@@ -510,6 +741,7 @@ function openDetailTagihan(mode) {
 
 function openModalUploadBayar() {
   syncNominalWarga();
+  renderInfoRekeningTujuan();
   const el = document.getElementById('modalUploadBayar');
   if (el) new bootstrap.Modal(el).show();
 }
@@ -602,12 +834,11 @@ function renderWargaDashboard() {
   setText('wSaldoBreakdown', `Tunai: ${rp(cashSaldo)} • Bank: ${rp(tfSaldo)}`);
 
   syncNominalWarga();
-
-  const trx = DASH.myTrx || [];
-  setHtml('listWTrx', trx.length ? trx.slice().reverse().map(t => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div><div class="small text-muted">${t.Tanggal} • ${t.Keterangan || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${t.Status_Verif === 'APPROVED' ? 'success' : t.Status_Verif === 'PENDING' ? 'warning text-dark' : 'secondary'} rounded-pill">${t.Status_Verif}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${t.Status_Verif === 'PENDING' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat pembayaran.</div>');
-
-  const mtr = DASH.myMeter || [];
-  setHtml('listWMeter', mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`).join('') : '<div class="text-muted small">Belum ada data meter air.</div>');
+  renderBannerPendingWarga();
+  renderKontakPenting();
+  ensureRiwayatFilters();
+  renderWTrxList();
+  renderWMeterList();
 
   const tkt = DASH.myTiket || [];
   setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
@@ -623,6 +854,7 @@ function syncNominalWarga() {
   if (!bJenis || !bNominal) return;
   const j = bJenis.value;
   bNominal.value = j === 'IURAN_RT' ? (DASH.activeTarif?.iuran_rt || 40000) : (j === 'HIPAM' ? (DASH.tagihanInfo?.hipamTotal || 0) : '');
+  renderInfoRekeningTujuan();
 }
 
 // ==================== LAPOR & SURAT (14 JENIS) ====================
@@ -696,6 +928,9 @@ function openPreviewTrx(id, isAdmin) {
     ${renderEmbedBlock(t.Link_Bukti, 'Buka Bukti di Tab Baru', 'btn-primary')}
   `;
   let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+  if (t.Status_Verif === 'APPROVED') {
+    footer = `<button class="btn btn-success rounded-pill px-3" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Cetak Kwitansi</button>` + footer;
+  }
   if (isAdmin && t.Status_Verif === 'PENDING') {
     footer = `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button>` + footer;
   }
