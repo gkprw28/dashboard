@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v16.2 (Full Warga Hero Nav + 2-Cardboard Profil + CC-P + Fix Null/aria-hidden)
+ * Versi: v16.3 (Universal Embedded Image Preview + Hero Nav + 2-Cardboard Profil + CC-P + Fix Null/aria-hidden)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -26,6 +26,38 @@ function showEl(id, show) { const el = document.getElementById(id); if (el) el.c
 function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function setHtml(id, val) { const el = document.getElementById(id); if (el) el.innerHTML = val; }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
+
+// ==================== UNIVERSAL EMBEDDED IMAGE HELPER ====================
+function toEmbedImgUrl(url) {
+  if (!url) return '';
+  const m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/) || String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m && m[1]) {
+    return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`;
+  }
+  return url;
+}
+
+function renderEmbedBlock(url, label = 'Buka Lampiran di Tab Baru', btnClass = 'btn-primary') {
+  if (!url) return '<div class="text-muted small">Tidak ada lampiran.</div>';
+  const imgUrl = toEmbedImgUrl(url);
+  return `
+    <div class="mb-2">
+      <img src="${imgUrl}" class="embed-img-preview mb-2" alt="Lampiran" onerror="this.style.display='none'" />
+      <div><a href="${url}" target="_blank" rel="noopener" class="btn btn-sm ${btnClass} rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>${label}</a></div>
+    </div>
+  `;
+}
+
+function renderEmbedThumb(url, label = 'Lihat Dokumen') {
+  if (!url) return '<span class="small text-muted">Belum ada dokumen</span>';
+  const imgUrl = toEmbedImgUrl(url);
+  return `
+    <div>
+      <img src="${imgUrl}" class="doc-thumb mb-1" alt="${label}" onerror="this.style.display='none'" />
+      <div><a href="${url}" target="_blank" rel="noopener" class="small"><i class="bi bi-box-arrow-up-right me-1"></i>${label}</a></div>
+    </div>
+  `;
+}
 
 // ==================== FIX BOOTSTRAP aria-hidden WARNING ====================
 document.addEventListener('hide.bs.modal', () => {
@@ -522,7 +554,7 @@ function openDetailPengumuman(idx) {
   const html = `
     <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${p.Tanggal || ''}</span></div>
     <h5 class="fw-bold mb-2">${p.Judul}</h5>
-    ${p.Link_Gambar ? `<div class="mb-3"><img src="${p.Link_Gambar}" class="embed-img-preview" alt="Lampiran pengumuman" onerror="this.style.display='none'" /><div class="mt-2"><a href="${p.Link_Gambar}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Gambar Penuh</a></div></div>` : ''}
+    ${p.Link_Gambar ? renderEmbedBlock(p.Link_Gambar, 'Buka Gambar Penuh', 'btn-outline-primary') : ''}
     <div class="p-3 bg-light rounded-3" style="white-space: pre-wrap;">${p.Isi || ''}</div>
     ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${p.Berlaku_Sampai}</div>` : ''}
   `;
@@ -661,7 +693,7 @@ function openPreviewTrx(id, isAdmin) {
       <div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div>
     </div>
     <div class="p-3 bg-light rounded-3 mb-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div>
-    ${t.Link_Bukti ? `<a href="${t.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-primary rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Bukti / Lampiran di Tab Baru</a>` : '<div class="text-muted small">Tidak ada lampiran bukti.</div>'}
+    ${renderEmbedBlock(t.Link_Bukti, 'Buka Bukti di Tab Baru', 'btn-primary')}
   `;
   let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
   if (isAdmin && t.Status_Verif === 'PENDING') {
@@ -683,7 +715,7 @@ function openPreviewMeter(id) {
       <div class="col-6"><strong>Meter Awal → Akhir:</strong><br/>${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div>
       <div class="col-6"><strong>Tagihan:</strong><br/><span class="fs-5 fw-bold text-info">${rp(m.Tagihan_Rp)}</span></div>
     </div>
-    ${m.Link_Foto ? `<a href="${m.Link_Foto}" target="_blank" rel="noopener" class="btn btn-info text-white rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Foto Meteran di Tab Baru</a>` : '<div class="text-muted small">Tidak ada foto meteran.</div>'}
+    ${renderEmbedBlock(m.Link_Foto, 'Buka Foto Meteran di Tab Baru', 'btn-info text-white')}
   `;
   showModalPreview('<i class="bi bi-droplet-fill me-2"></i>Preview Meter Air HIPAM', html);
 }
@@ -701,13 +733,14 @@ function openPreviewTiket(id, isAdmin) {
       <tr><td>No. HP</td><td>${lama.no_hp || '-'}</td><td class="fw-bold text-success">${baru.no_hp || '-'}</td></tr>
       <tr><td>Tgl Lahir</td><td>${lama.tgl_lahir || '-'}</td><td class="fw-bold text-success">${baru.tgl_lahir || '-'}</td></tr>
       <tr><td>Status</td><td>${lama.status_hunian || '-'}</td><td class="fw-bold text-success">${baru.status_hunian || '-'}</td></tr>
-      <tr><td>KTP / KK</td><td>${lama.link_ktp ? `<a href="${lama.link_ktp}" target="_blank" rel="noopener">KTP Lama</a>` : '-'} / ${lama.link_kk ? `<a href="${lama.link_kk}" target="_blank" rel="noopener">KK Lama</a>` : '-'}</td><td>${baru.link_ktp ? `<a href="${baru.link_ktp}" target="_blank" rel="noopener">KTP Baru</a>` : '-'} / ${baru.link_kk ? `<a href="${baru.link_kk}" target="_blank" rel="noopener">KK Baru</a>` : '-'}</td></tr>
+      <tr><td>KTP</td><td>${renderEmbedThumb(lama.link_ktp, 'KTP Lama')}</td><td>${renderEmbedThumb(baru.link_ktp, 'KTP Baru')}</td></tr>
+      <tr><td>KK</td><td>${renderEmbedThumb(lama.link_kk, 'KK Lama')}</td><td>${renderEmbedThumb(baru.link_kk, 'KK Baru')}</td></tr>
     </tbody></table></div>`;
   } else {
     html += `<div class="p-3 bg-light rounded-3 mt-2">${k.Deskripsi || '-'}</div>`;
     if (k.No_Surat) html += `<div class="mt-2"><strong>No. Surat:</strong> ${k.No_Surat}</div>`;
     if (k.Catatan_Pengurus) html += `<div class="mt-1 small text-muted"><strong>Catatan Pengurus:</strong> ${k.Catatan_Pengurus}</div>`;
-    if (k.Link_PDF_Surat) html += `<a href="${k.Link_PDF_Surat}" target="_blank" rel="noopener" class="btn btn-sm btn-primary rounded-pill mt-3"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Lampiran / PDF di Tab Baru</a>`;
+    if (k.Link_PDF_Surat) html += `<div class="mt-3">${renderEmbedBlock(k.Link_PDF_Surat, 'Buka Lampiran / PDF di Tab Baru', 'btn-primary')}</div>`;
   }
   let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
   if (isAdmin && k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS') {
@@ -819,8 +852,8 @@ async function loadMyProfile() {
   showEl('wrapPmDocKtp', isPemilikLogin);
   showEl('wrapPmDocKk', isPemilikLogin);
   if (isPemilikLogin) {
-    setHtml('prevPmKtp', p.pemilik?.link_ktp ? `<a href="${p.pemilik.link_ktp}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KTP Tersimpan</a>` : '<span class="small text-muted">Belum ada KTP</span>');
-    setHtml('prevPmKk', p.pemilik?.link_kk ? `<a href="${p.pemilik.link_kk}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KK Tersimpan</a>` : '<span class="small text-muted">Belum ada KK</span>');
+    setHtml('prevPmKtp', renderEmbedThumb(p.pemilik?.link_ktp, 'Lihat KTP Tersimpan'));
+    setHtml('prevPmKk', renderEmbedThumb(p.pemilik?.link_kk, 'Lihat KK Tersimpan'));
   }
 
   // Cardboard 2: Status Kontrak & Data Penghuni
@@ -836,8 +869,8 @@ async function loadMyProfile() {
   if (document.getElementById('pgDob')) document.getElementById('pgDob').value = p.penghuni?.tgl_lahir || '';
   if (document.getElementById('pgMasuk')) document.getElementById('pgMasuk').value = p.penghuni?.tgl_masuk || '';
   if (document.getElementById('pgKeluar')) document.getElementById('pgKeluar').value = p.penghuni?.tgl_keluar || '';
-  setHtml('prevPgKtp', p.penghuni?.link_ktp ? `<a href="${p.penghuni.link_ktp}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KTP Penghuni</a>` : '<span class="small text-muted">Belum ada KTP</span>');
-  setHtml('prevPgKk', p.penghuni?.link_kk ? `<a href="${p.penghuni.link_kk}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KK Penghuni</a>` : '<span class="small text-muted">Belum ada KK</span>');
+  setHtml('prevPgKtp', renderEmbedThumb(p.penghuni?.link_ktp, 'Lihat KTP Penghuni'));
+  setHtml('prevPgKk', renderEmbedThumb(p.penghuni?.link_kk, 'Lihat KK Penghuni'));
 
   setCardEdit('pemilik', false);
   setCardEdit('penghuni', false);
