@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v16.2 (Fix Null setText + openDetailSaldoCC + Parkir Sisa Project CC-P)
+ * Versi: v16.2 (Full Warga Hero Nav + 2-Cardboard Profil + CC-P + Fix Null/aria-hidden)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -16,6 +16,7 @@ const SESSION_KEY = IS_ADMIN_URL ? 'gk_session_admin_v15' : 'gk_session_warga_v1
 let SESSION = null;
 let BLOK_LIST = [];
 let DASH = null;
+let PROFILE_CACHE = null;
 
 function getStoredSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } }
 function saveSession(obj) { SESSION = obj; localStorage.setItem(SESSION_KEY, JSON.stringify(obj)); }
@@ -25,6 +26,13 @@ function showEl(id, show) { const el = document.getElementById(id); if (el) el.c
 function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function setHtml(id, val) { const el = document.getElementById(id); if (el) el.innerHTML = val; }
 function toast(icon, title) { Swal.fire({ icon, title, toast: true, position: 'top-end', timer: 2800, showConfirmButton: false }); }
+
+// ==================== FIX BOOTSTRAP aria-hidden WARNING ====================
+document.addEventListener('hide.bs.modal', () => {
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
+});
 
 // ==================== GLOBAL LOADER (SPINNER + PROGRESS BAR) ====================
 let _loaderTimer = null;
@@ -223,6 +231,27 @@ function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
   });
 }
 
+// ==================== NAVIGASI WARGA (HERO BOTTOM NAVBAR) ====================
+function switchWargaPage(page) {
+  const map = {
+    home: 'wPageHome',
+    riwayat: 'wPageRiwayat',
+    bayar: 'wPageBayar',
+    tiket: 'wPageTiket',
+    profil: 'wPageProfil'
+  };
+  document.querySelectorAll('.w-page').forEach(el => el.classList.add('hidden'));
+  const target = document.getElementById(map[page] || 'wPageHome');
+  if (target) target.classList.remove('hidden');
+
+  document.querySelectorAll('.hero-nav-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-page') === page);
+  });
+
+  if (page === 'profil') loadMyProfile();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
   const ym = new Date().toISOString().slice(0, 7);
   ['bPeriode', 'tnPeriode'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ym; });
@@ -258,7 +287,9 @@ function enterApp() {
   showEl('viewWarga', isWarga); showEl('viewAdmin', !isWarga);
   if (isWarga) {
     setText('wHeroGreeting', `Halo, ${SESSION.nama}!`);
+    setText('wHeroRoleBadge', `Login sebagai ${SESSION.login_as || 'PEMILIK'} • Portal Digital Warga`);
     setText('wHeroBlok', `Blok ${SESSION.id_rumah} • ${SESSION.rt}`);
+    switchWargaPage('home');
   } else {
     applyAdminRBAC();
   }
@@ -417,7 +448,41 @@ function openDetailSaldoCC() {
   });
 }
 
-// ==================== PENGUMUMAN BOARD FULL COLOR ====================
+// ==================== DETAIL TAGIHAN & MODAL UPLOAD BAYAR ====================
+function openDetailTagihan(mode) {
+  const info = DASH?.tagihanInfo || {};
+  let rows = '';
+  let title = 'Rincian Tagihan Belum Dibayar';
+  if (mode === 'ALL' || mode === 'IURAN_RT') {
+    (info.detailIuranBelum || []).forEach(x => {
+      rows += `<tr><td>${x.label}</td><td class="text-end fw-bold">${rp(x.nominal)}</td></tr>`;
+    });
+  }
+  if (mode === 'ALL' || mode === 'HIPAM') {
+    (info.detailHipamBelum || []).forEach(x => {
+      rows += `<tr><td>HIPAM Periode ${x.periode} (${x.pemakaian} m³)</td><td class="text-end fw-bold">${rp(x.nominal)}</td></tr>`;
+    });
+  }
+  if (mode === 'IURAN_RT') title = 'Rincian Iuran RT Belum Bayar';
+  if (mode === 'HIPAM') title = 'Rincian Tagihan HIPAM Belum Bayar';
+
+  if (!rows) {
+    return Swal.fire('Lunas', 'Tidak ada tunggakan pada kategori ini.', 'success');
+  }
+  Swal.fire({
+    title,
+    html: `<div class="table-responsive"><table class="table table-sm table-bordered align-middle"><tbody>${rows}</tbody></table></div>`,
+    confirmButtonText: 'Tutup'
+  });
+}
+
+function openModalUploadBayar() {
+  syncNominalWarga();
+  const el = document.getElementById('modalUploadBayar');
+  if (el) new bootstrap.Modal(el).show();
+}
+
+// ==================== PENGUMUMAN BOARD FULL COLOR + MODAL DETAIL ====================
 function renderPengumumanBoard(pList) {
   showEl('boxPengumumanWarga', pList.length > 0);
   if (!pList.length) return;
@@ -427,45 +492,82 @@ function renderPengumumanBoard(pList) {
     KERJA_BAKTI: { icon: 'bi-tools', label: 'KERJA BAKTI' }
   };
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  setHtml('listPengumumanWarga', pList.map(p => {
+  setHtml('listPengumumanWarga', pList.map((p, idx) => {
     const k = String(p.Kategori || 'INFO').toUpperCase();
     const m = meta[k] || meta.INFO;
     let badgeDur = '';
     if (p.Berlaku_Sampai) {
       const exp = new Date(p.Berlaku_Sampai + 'T00:00:00');
       const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-      badgeDur = diffDays <= 0 ? 'Berakhir hari ini' : `Tampil ${diffDays} hari lagi (s/d ${p.Berlaku_Sampai})`;
+      badgeDur = diffDays <= 0 ? 'Berakhir hari ini' : `Tampil ${diffDays} hari lagi`;
     }
     return `<div class="col-12 col-md-4">
-      <div class="ann-card ann-${k}">
+      <div class="ann-card ann-${k}" onclick="openDetailPengumuman(${idx})">
         <i class="bi ${m.icon} ann-icon-bg"></i>
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge bg-light text-dark rounded-pill"><i class="bi ${m.icon} me-1"></i>${m.label}</span>
           <span class="small opacity-75">${p.Tanggal || ''}</span>
         </div>
         <div class="fw-bold fs-6 mb-1">${p.Judul}</div>
-        <div class="small opacity-90 mb-2">${p.Isi}</div>
+        <div class="small opacity-90 mb-2 text-truncate">${p.Isi}</div>
         ${badgeDur ? `<div class="small opacity-75"><i class="bi bi-clock me-1"></i>${badgeDur}</div>` : ''}
       </div>
     </div>`;
   }).join(''));
 }
 
+function openDetailPengumuman(idx) {
+  const p = (DASH?.pengumuman || [])[idx];
+  if (!p) return;
+  const html = `
+    <div class="mb-2"><span class="badge bg-primary rounded-pill">${p.Kategori || 'INFO'}</span> <span class="small text-muted ms-2">${p.Tanggal || ''}</span></div>
+    <h5 class="fw-bold mb-2">${p.Judul}</h5>
+    ${p.Link_Gambar ? `<div class="mb-3"><img src="${p.Link_Gambar}" class="embed-img-preview" alt="Lampiran pengumuman" onerror="this.style.display='none'" /><div class="mt-2"><a href="${p.Link_Gambar}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>Buka Gambar Penuh</a></div></div>` : ''}
+    <div class="p-3 bg-light rounded-3" style="white-space: pre-wrap;">${p.Isi || ''}</div>
+    ${p.Berlaku_Sampai ? `<div class="small text-muted mt-2"><i class="bi bi-calendar-event me-1"></i>Berlaku sampai: ${p.Berlaku_Sampai}</div>` : ''}
+  `;
+  showModalPreview('<i class="bi bi-megaphone-fill me-2"></i>Detail Pengumuman', html);
+}
+
 function renderWargaDashboard() {
   renderPengumumanBoard(DASH.pengumuman || []);
 
   const info = DASH.tagihanInfo || {};
+  setText('wHomeTotal', rp(info.totalAkumulasi));
+  setText('wHomeTagihanInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan bulan ini lunas!');
   setText('wKpiTotal', rp(info.totalAkumulasi));
   setText('wKpiInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan lunas!');
   setText('wKpiIuran', rp(info.iuranTotal));
   setText('wKpiIuranStatus', info.iuranTotal > 0 ? 'Belum Lunas' : 'Lunas');
   setText('wKpiHipam', rp(info.hipamTotal));
   setText('wKpiHipamStatus', info.hipamTotal > 0 ? 'Belum Lunas' : 'Lunas');
-  setText('wTarifBadge', `Tarif RT: ${rp(DASH.activeTarif?.iuran_rt || 40000)}`);
 
-  const totalSaldoRW = (DASH.saldoCC || []).reduce((s, c) => s + Number(c.saldo || 0), 0);
-  setText('wSaldoRW', rp(totalSaldoRW));
-  setText('wHomeSaldoRW', rp(totalSaldoRW));
+  // Checklist Kelengkapan Data
+  const kd = DASH.kelengkapanData;
+  const colCheck = document.getElementById('colHomeChecklist');
+  const colTagihan = document.getElementById('colHomeTagihan');
+  if (kd && !kd.isComplete) {
+    if (colCheck) colCheck.classList.remove('hidden');
+    if (colTagihan) colTagihan.className = 'col-12 col-md-6';
+    setText('wCheckPct', `${kd.percent}%`);
+    const bar = document.getElementById('wCheckBar');
+    if (bar) bar.style.width = `${kd.percent}%`;
+    setHtml('wCheckList', (kd.items || []).map(i => `
+      <div class="check-item">
+        <i class="bi ${i.done ? 'bi-check-circle-fill text-success' : 'bi-circle text-secondary'}"></i>
+        <span class="${i.done ? 'text-decoration-line-through text-muted' : 'fw-semibold'}">${i.label}</span>
+      </div>
+    `).join(''));
+  } else {
+    if (colCheck) colCheck.classList.add('hidden');
+    if (colTagihan) colTagihan.className = 'col-12';
+  }
+
+  const cashSaldo = DASH.posisiKas?.cash?.saldo || 0;
+  const tfSaldo = DASH.posisiKas?.transfer?.saldo || 0;
+  const totalSaldoRW = Number(DASH.totalSaldoRW !== undefined ? DASH.totalSaldoRW : (cashSaldo + tfSaldo));
+  setText('wSaldoTotalRW', rp(totalSaldoRW));
+  setText('wSaldoBreakdown', `Tunai: ${rp(cashSaldo)} • Bank: ${rp(tfSaldo)}`);
 
   syncNominalWarga();
 
@@ -477,6 +579,9 @@ function renderWargaDashboard() {
 
   const tkt = DASH.myTiket || [];
   setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${k.Tanggal} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-info-subtle text-info rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(k.Status === 'BARU' || k.Status === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+
+  const upd = DASH.myUpdateData || [];
+  setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${u.Tanggal} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge bg-${u.Status === 'APPROVED' ? 'success' : u.Status === 'REJECTED' ? 'danger' : 'warning text-dark'} rounded-pill">${u.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${u.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
 }
 
 function syncNominalWarga() {
@@ -488,6 +593,18 @@ function syncNominalWarga() {
   bNominal.value = j === 'IURAN_RT' ? (DASH.activeTarif?.iuran_rt || 40000) : (j === 'HIPAM' ? (DASH.tagihanInfo?.hipamTotal || 0) : '');
 }
 
+// ==================== LAPOR & SURAT (14 JENIS) ====================
+function toggleJenisSurat() {
+  const j = document.getElementById('tJenis')?.value;
+  showEl('wrapJenisSurat', j === 'SURAT');
+}
+function syncJudulSurat() {
+  const val = document.getElementById('tJenisSurat')?.value || '';
+  const inp = document.getElementById('tJudul');
+  if (val && inp && val !== 'Lainnya') inp.value = val;
+}
+
+// ==================== ADMIN RENDER ====================
 function renderAdminDashboard() {
   setText('aKpiCash', rp(DASH.posisiKas?.cash?.saldo || 0));
   setText('aKpiTransfer', rp(DASH.posisiKas?.transfer?.saldo || 0));
@@ -572,7 +689,7 @@ function openPreviewMeter(id) {
 }
 
 function openPreviewTiket(id, isAdmin) {
-  const pool = [...(DASH.tiketList || []), ...(DASH.myTiket || [])];
+  const pool = [...(DASH.tiketList || []), ...(DASH.myTiket || []), ...(DASH.myUpdateData || [])];
   const k = pool.find(x => x.ID_Tiket === id);
   if (!k) return;
   let html = `<div class="mb-2"><strong>ID:</strong> ${k.ID_Tiket} | <strong>Blok:</strong> ${k.ID_Rumah} (${k.RT}) | <strong>Status:</strong> <span class="badge bg-primary">${k.Status}</span></div>`;
@@ -683,6 +800,128 @@ function exportRekapCSV() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `Rekap_Iuran_RW28.csv`; a.click();
 }
 
+// ==================== PROFIL RUMAH (2 CARDBOARD + PEMILIK VS PENGHUNI) ====================
+async function loadMyProfile() {
+  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, login_as: SESSION.login_as }, '', '', false);
+  if (!res.ok) return;
+  const p = res.profile;
+  PROFILE_CACHE = p;
+
+  const isPemilikLogin = p.login_as === 'PEMILIK';
+  const isKontrak = p.status_hunian === 'KONTRAK';
+
+  // Cardboard 1: Data Pemilik
+  if (document.getElementById('pmNama')) document.getElementById('pmNama').value = p.pemilik?.nama || '';
+  if (document.getElementById('pmHp')) document.getElementById('pmHp').value = p.pemilik?.no_hp || '';
+  if (document.getElementById('pmDob')) document.getElementById('pmDob').value = p.pemilik?.tgl_lahir || '';
+  showEl('badgePemilikMasked', !isPemilikLogin);
+  showEl('btnEditPemilik', isPemilikLogin);
+  showEl('wrapPmDocKtp', isPemilikLogin);
+  showEl('wrapPmDocKk', isPemilikLogin);
+  if (isPemilikLogin) {
+    setHtml('prevPmKtp', p.pemilik?.link_ktp ? `<a href="${p.pemilik.link_ktp}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KTP Tersimpan</a>` : '<span class="small text-muted">Belum ada KTP</span>');
+    setHtml('prevPmKk', p.pemilik?.link_kk ? `<a href="${p.pemilik.link_kk}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KK Tersimpan</a>` : '<span class="small text-muted">Belum ada KK</span>');
+  }
+
+  // Cardboard 2: Status Kontrak & Data Penghuni
+  const chk = document.getElementById('chkKontrak');
+  if (chk) { chk.checked = isKontrak; chk.disabled = true; }
+  const penRT = document.getElementById('pPenanggungRT');
+  const penHP = document.getElementById('pPenanggungHIPAM');
+  if (penRT) { penRT.value = p.penanggung_rt || 'PEMILIK'; penRT.disabled = true; }
+  if (penHP) { penHP.value = p.penanggung_hipam || 'PEMILIK'; penHP.disabled = true; }
+
+  if (document.getElementById('pgNama')) document.getElementById('pgNama').value = p.penghuni?.nama || '';
+  if (document.getElementById('pgHp')) document.getElementById('pgHp').value = p.penghuni?.no_hp || '';
+  if (document.getElementById('pgDob')) document.getElementById('pgDob').value = p.penghuni?.tgl_lahir || '';
+  if (document.getElementById('pgMasuk')) document.getElementById('pgMasuk').value = p.penghuni?.tgl_masuk || '';
+  if (document.getElementById('pgKeluar')) document.getElementById('pgKeluar').value = p.penghuni?.tgl_keluar || '';
+  setHtml('prevPgKtp', p.penghuni?.link_ktp ? `<a href="${p.penghuni.link_ktp}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KTP Penghuni</a>` : '<span class="small text-muted">Belum ada KTP</span>');
+  setHtml('prevPgKk', p.penghuni?.link_kk ? `<a href="${p.penghuni.link_kk}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-image me-1"></i>Lihat KK Penghuni</a>` : '<span class="small text-muted">Belum ada KK</span>');
+
+  setCardEdit('pemilik', false);
+  setCardEdit('penghuni', false);
+  toggleFormKontrak();
+}
+
+function setCardEdit(card, editing) {
+  const isPemilikLogin = (PROFILE_CACHE?.login_as || SESSION?.login_as) === 'PEMILIK';
+  if (card === 'pemilik') {
+    if (editing && !isPemilikLogin) return;
+    document.querySelectorAll('.pm-input').forEach(el => { el.disabled = !editing; });
+    showEl('wrapPmActions', editing);
+    showEl('btnEditPemilik', isPemilikLogin && !editing);
+  } else {
+    document.querySelectorAll('.pg-input').forEach(el => { el.disabled = !editing; });
+    document.querySelectorAll('.owner-only-input').forEach(el => { el.disabled = !(editing && isPemilikLogin); });
+    const chk = document.getElementById('chkKontrak');
+    if (chk) chk.disabled = !(editing && isPemilikLogin);
+    showEl('wrapPgActions', editing);
+    showEl('btnEditPenghuni', !editing);
+  }
+}
+
+function toggleFormKontrak() {
+  const isKontrak = document.getElementById('chkKontrak')?.checked;
+  showEl('wrapFormPenghuni', Boolean(isKontrak));
+  showEl('wrapPenanggung', Boolean(isKontrak));
+}
+
+async function handleSubmitProfilPemilik(e) {
+  e.preventDefault();
+  const res = await api(
+    {
+      action: 'submitUpdateWarga',
+      id_user: SESSION.id_user,
+      id_rumah: SESSION.id_rumah,
+      login_as: SESSION.login_as,
+      target_type: 'PEMILIK',
+      nama: document.getElementById('pmNama').value,
+      no_hp: document.getElementById('pmHp').value,
+      tgl_lahir: document.getElementById('pmDob').value,
+      status_hunian: document.getElementById('chkKontrak')?.checked ? 'KONTRAK' : 'PEMILIK',
+      penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
+      penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK',
+      ktp_base64: await fileToBase64(document.getElementById('pmKtp').files[0]),
+      kk_base64: await fileToBase64(document.getElementById('pmKk').files[0])
+    },
+    'Mengajukan Perubahan Pemilik...',
+    'Mengompres dokumen & mengirim ke pengurus.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { setCardEdit('pemilik', false); loadDashboard(); }
+}
+
+async function handleSubmitProfilPenghuni(e) {
+  e.preventDefault();
+  const isKontrak = document.getElementById('chkKontrak')?.checked;
+  const res = await api(
+    {
+      action: 'submitUpdateWarga',
+      id_user: SESSION.id_user,
+      id_rumah: SESSION.id_rumah,
+      login_as: SESSION.login_as,
+      target_type: 'PENGHUNI',
+      nama: document.getElementById('pgNama').value,
+      no_hp: document.getElementById('pgHp').value,
+      tgl_lahir: document.getElementById('pgDob').value,
+      status_hunian: isKontrak ? 'KONTRAK' : 'PEMILIK',
+      tgl_masuk: document.getElementById('pgMasuk').value,
+      tgl_keluar: document.getElementById('pgKeluar').value,
+      penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
+      penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK',
+      ktp_base64: await fileToBase64(document.getElementById('pgKtp').files[0]),
+      kk_base64: await fileToBase64(document.getElementById('pgKk').files[0])
+    },
+    'Mengajukan Perubahan Penghuni...',
+    'Mengompres dokumen & mengirim ke pengurus.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { setCardEdit('penghuni', false); loadDashboard(); }
+}
+
 // ==================== HANDLERS ====================
 async function handleSubmitBayar(e) {
   e.preventDefault();
@@ -692,7 +931,14 @@ async function handleSubmitBayar(e) {
     'Mengompres foto & menyimpan data.',
     true
   );
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    e.target.reset();
+    const modalEl = document.getElementById('modalUploadBayar');
+    const inst = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+    if (inst) inst.hide();
+    loadDashboard();
+  }
 }
 async function cancelTrx(id) {
   const r = await api({ action: 'cancelTransaksi', id_transaksi: id, id_rumah: SESSION.id_rumah }, 'Membatalkan Transaksi...', 'Mohon tunggu sebentar.', true);
@@ -710,29 +956,7 @@ async function handleSubmitTiket(e) {
     'Mengompres lampiran & menyimpan data.',
     true
   );
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
-}
-async function loadMyProfile() {
-  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah }, '', '', false);
-  if (!res.ok) return; const p = res.profile;
-  if (document.getElementById('pNama')) document.getElementById('pNama').value = p.nama || '';
-  if (document.getElementById('pHp')) document.getElementById('pHp').value = p.no_hp || '';
-  if (document.getElementById('pDob')) document.getElementById('pDob').value = p.tgl_lahir || '';
-  if (document.getElementById('pStatus')) document.getElementById('pStatus').value = p.status_hunian || 'PEMILIK';
-  if (document.getElementById('pTglKeluar')) document.getElementById('pTglKeluar').value = p.tgl_keluar || '';
-  setText('pDocStatus', `KTP: ${p.has_ktp ? '✓' : '✗'} • KK: ${p.has_kk ? '✓' : '✗'}`);
-  toggleTglKeluar();
-}
-function toggleTglKeluar() { showEl('wrapTglKeluar', document.getElementById('pStatus')?.value === 'KONTRAK'); }
-async function handleUpdateWarga(e) {
-  e.preventDefault();
-  const res = await api(
-    { action: 'submitUpdateWarga', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, nama: document.getElementById('pNama').value, no_hp: document.getElementById('pHp').value, tgl_lahir: document.getElementById('pDob').value, status_hunian: document.getElementById('pStatus').value, tgl_keluar: document.getElementById('pTglKeluar').value, ktp_base64: await fileToBase64(document.getElementById('pKtp').files[0]), kk_base64: await fileToBase64(document.getElementById('pKk').files[0]) },
-    'Mengajukan Perubahan...',
-    'Mengompres dokumen & menyimpan pengajuan.',
-    true
-  );
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); toggleJenisSurat(); loadDashboard(); }
 }
 async function verifTrx(id, status) {
   let catatan = ''; if (status === 'REJECTED') { const { value } = await Swal.fire({ title: 'Alasan Penolakan', input: 'text', showCancelButton: true }); if (value === undefined) return; catatan = value; }
@@ -850,7 +1074,8 @@ async function handleSubmitPengumuman(e) {
       judul: document.getElementById('pgJudul').value,
       kategori: document.getElementById('pgKat').value,
       berlaku_sampai: document.getElementById('pgSampai').value,
-      isi: document.getElementById('pgIsi').value
+      isi: document.getElementById('pgIsi').value,
+      foto_base64: await fileToBase64(document.getElementById('pgFoto')?.files?.[0])
     },
     'Mempublikasikan Pengumuman...',
     'Menyimpan ke papan pengumuman warga.',

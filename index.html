@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Grand Kencana T1 (RW 28) — v16.1</title>
+  <title>Grand Kencana T1 (RW 28) — v16.2</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -74,6 +74,10 @@
     .loader-box { background: #fff; width: 100%; max-width: 340px; border-radius: 20px; padding: 26px 24px; text-align: center; }
     .loader-progress-wrap { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 14px; }
     .loader-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #0d9488, #0284c7, #4f46e5); transition: width 0.25s ease; }
+
+    /* Spotlight Focus Blur */
+    body.form-focus-active .card-app:not(.is-focused-card) { filter: blur(1.2px); opacity: 0.72; transition: filter 0.2s ease, opacity 0.2s ease; }
+    .card-app.is-focused-card { box-shadow: 0 16px 38px rgba(2, 132, 199, 0.2); border-color: var(--brand-2); }
   </style>
 </head>
 <body>
@@ -97,8 +101,8 @@
         <div class="card-app-header bg-white"><span class="fw-bold text-success"><i class="bi bi-person-badge-fill me-2"></i>Masuk Portal Warga</span><span class="badge bg-success-subtle text-success rounded-pill">RW 28</span></div>
         <div class="card-app-body">
           <form onsubmit="handleLoginWarga(event)">
-            <div class="mb-3"><label class="form-label small fw-semibold">Blok & Nomor Rumah</label><input type="text" id="wBlok" class="form-control fw-bold text-uppercase" maxlength="4" placeholder="A-01" required oninput="maskBlokInput(this, 'wDob')" /></div>
-            <div class="mb-3"><label class="form-label small fw-semibold">Password (Tanggal Lahir: DD-MM-YYYY)</label><div class="input-group"><input type="password" inputmode="numeric" id="wDob" class="form-control" maxlength="10" placeholder="DD-MM-YYYY" required oninput="maskDobPassword(this)" /><button class="btn btn-outline-secondary" type="button" onclick="toggleDobVisibility()"><i class="bi bi-eye" id="iconToggleDob"></i></button></div><div class="form-text small">Contoh: 01012027 otomatis menjadi 01-01-2027.</div></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Blok & Nomor Rumah</label><input type="text" id="wBlok" name="username" autocomplete="username" class="form-control fw-bold text-uppercase" maxlength="4" placeholder="A-01" required oninput="maskBlokInput(this, 'wDob')" /></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Password (Tanggal Lahir: DD-MM-YYYY)</label><div class="input-group"><input type="password" inputmode="numeric" id="wDob" name="password" autocomplete="current-password" class="form-control" maxlength="10" placeholder="01012027" required oninput="maskDobPassword(this)" /><button class="btn btn-outline-secondary" type="button" onclick="toggleDobVisibility()"><i class="bi bi-eye" id="iconToggleDob"></i></button></div><div class="form-text small">Contoh: 01012027 otomatis menjadi 01-01-2027.</div></div>
             <div class="mb-3"><label class="form-label small fw-semibold">No. HP / WhatsApp (Opsional)</label><input type="tel" class="form-control" id="wHp" placeholder="08xxxxxxxxxx" /></div>
             <button type="submit" class="btn btn-brand w-100 py-2">Masuk Portal Warga</button>
           </form>
@@ -112,8 +116,8 @@
         <div class="card-app-header bg-dark text-white"><span class="fw-bold"><i class="bi bi-shield-lock-fill me-2"></i>Panel Pengurus & Admin</span></div>
         <div class="card-app-body">
           <form onsubmit="handleLoginAdmin(event)">
-            <div class="mb-3"><label class="form-label small fw-semibold">Username Pengurus</label><input type="text" class="form-control" id="aUser" required /></div>
-            <div class="mb-3"><label class="form-label small fw-semibold">PIN Akses</label><input type="password" class="form-control" id="aPin" required /></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Username Pengurus</label><input type="text" class="form-control" id="aUser" autocomplete="username" required /></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">PIN Akses</label><input type="password" class="form-control" id="aPin" autocomplete="current-password" required /></div>
             <button type="submit" class="btn btn-brand w-100 py-2">Masuk Panel Pengurus</button>
           </form>
         </div>
@@ -195,7 +199,7 @@
             <form onsubmit="handleSubmitTiket(event)">
               <div class="row g-3">
                 <div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tJenis" onchange="toggleJenisSurat()"><option value="LAPORAN">Laporan Lingkungan</option><option value="SURAT">Surat Pengantar RT/RW</option></select></div>
-                <div class="col-md-8 hidden" id="wrapJenisSurat"><label class="form-label small fw-semibold">Pilih Jenis / Tujuan Surat</label><select class="form-select" id="tJenisSurat" onchange="syncJudulSurat()"><option value="">-- Pilih Jenis Surat --</option><option value="Surat Pengantar Pembuatan / Perpanjangan KTP">KTP</option><option value="Surat Pengantar Pembuatan / Perubahan KK">KK</option><option value="Surat Keterangan Domisili">Domisili</option><option value="Surat Keterangan Tidak Mampu (SKTM)">SKTM</option><option value="Surat Keterangan Usaha (SKU)">SKU</option><option value="Surat Pengantar SKCK">SKCK</option><option value="Surat Pengantar Nikah (N1/N2/N4)">Nikah</option><option value="Surat Keterangan Kelahiran">Kelahiran</option><option value="Surat Keterangan Kematian">Kematian</option><option value="Surat Keterangan Pindah / Datang">Pindah / Datang</option><option value="Surat Izin Keramaian">Izin Keramaian</option><option value="Surat Pengantar Kehilangan">Kehilangan</option><option value="Lainnya">Lainnya</option></select></div>
+                <div class="col-md-8 hidden" id="wrapJenisSurat"><label class="form-label small fw-semibold">Pilih Jenis / Tujuan Surat</label><select class="form-select" id="tJenisSurat" onchange="syncJudulSurat()"><option value="">-- Pilih Jenis Surat --</option><option value="Surat Pengantar Pembuatan / Perpanjangan KTP">KTP</option><option value="Surat Pengantar Pembuatan / Perubahan KK">KK</option><option value="Surat Keterangan Domisili">Domisili</option><option value="Surat Keterangan Tidak Mampu (SKTM)">SKTM</option><option value="Surat Keterangan Usaha (SKU)">SKU</option><option value="Surat Pengantar SKCK">SKCK</option><option value="Surat Pengantar Nikah (N1/N2/N4)">Nikah</option><option value="Surat Keterangan Kelahiran">Kelahiran</option><option value="Surat Keterangan Kematian">Kematian</option><option value="Surat Keterangan Pindah / Datang">Pindah / Datang</option><option value="Surat Izin Keramaian">Izin Keramaian</option><option value="Surat Pengantar Kehilangan">Kehilangan</option><option value="Surat Keterangan Belum Menikah">Belum Menikah</option><option value="Lainnya">Lainnya</option></select></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Judul / Keperluan</label><input type="text" class="form-control" id="tJudul" required /></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Deskripsi</label><textarea class="form-control" id="tDesc" rows="3" required></textarea></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Lampiran Foto / PDF</label><input type="file" class="form-control" id="tFoto" accept="image/*,application/pdf" /></div>
@@ -295,16 +299,152 @@
       <ul class="nav nav-pills nav-tabs-center mb-3">
         <li class="nav-item" id="navAApproval"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabAApproval"><i class="bi bi-check2-square"></i>Verifikasi Bayar</button></li>
         <li class="nav-item" id="navAKas"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAKas"><i class="bi bi-cash-stack"></i>Kas & Void</button></li>
+        <li class="nav-item" id="navAHipam"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAHipam"><i class="bi bi-droplet-fill"></i>HIPAM</button></li>
         <li class="nav-item" id="navATiket"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabATiket"><i class="bi bi-inboxes-fill"></i>Tiket & Data</button></li>
         <li class="nav-item" id="navAProject"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAProject"><i class="bi bi-kanban-fill"></i>Project</button></li>
+        <li class="nav-item" id="navARekap"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabARekap"><i class="bi bi-table"></i>Rekap Warga</button></li>
         <li class="nav-item" id="navAPengaturan"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAPengaturan"><i class="bi bi-sliders"></i>Pengaturan</button></li>
       </ul>
       <div class="tab-content">
-        <div class="tab-pane fade show active" id="tabAApproval"><div class="card-app"><div class="card-app-header"><span class="fw-bold">Antrean Bukti Bayar</span></div><div class="card-app-body" id="listPendingTrx"></div></div></div>
-        <div class="tab-pane fade" id="tabAKas"><div class="card-app"><div class="card-app-header"><span class="fw-bold">Saldo per Cost Center</span></div><div class="card-app-body"><div class="row g-3" id="listSaldoCC"></div></div></div><div class="card-app"><div class="card-app-header"><span class="fw-bold">Riwayat Kas</span></div><div class="card-app-body" id="listTrxHistory"></div></div></div>
-        <div class="tab-pane fade" id="tabATiket"><div class="card-app"><div class="card-app-header"><span class="fw-bold">Tiket, Surat & Pengajuan Edit Data</span></div><div class="card-app-body" id="listATiket"></div></div></div>
-        <div class="tab-pane fade" id="tabAProject"><div class="card-app"><div class="card-app-header"><span class="fw-bold">Daftar Project</span></div><div class="card-app-body" id="listProjects"></div></div></div>
-        <div class="tab-pane fade" id="tabAPengaturan"><div class="card-app" id="boxPengumuman"><div class="card-app-header"><span class="fw-bold">Buat Pengumuman RW</span></div><div class="card-app-body"><form onsubmit="handleSubmitPengumuman(event)" class="row g-3"><div class="col-md-5"><input type="text" class="form-control" id="pgJudul" placeholder="Judul" required/></div><div class="col-md-3"><select class="form-select" id="pgKat"><option value="INFO">INFO</option><option value="PENTING">PENTING</option><option value="KERJA_BAKTI">KERJA BAKTI</option></select></div><div class="col-md-4"><input type="date" class="form-control" id="pgSampai" required/></div><div class="col-12"><textarea class="form-control" id="pgIsi" rows="2" placeholder="Isi pengumuman" required></textarea></div><div class="col-12"><input type="file" class="form-control" id="pgFoto" accept="image/*"/></div><div class="col-12"><button type="submit" class="btn btn-brand">Publikasikan</button></div></form></div></div></div>
+        <div class="tab-pane fade show active" id="tabAApproval">
+          <div class="card-app" id="boxBayarTunai">
+            <div class="card-app-header"><span class="fw-bold">Pembayaran Tunai 1-Klik (Bendahara)</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleBayarTunai(event)" class="row g-3">
+                <div class="col-6 col-md-2">
+                  <label class="form-label small fw-semibold">Blok (A-I)</label>
+                  <div class="input-group">
+                    <input type="text" class="form-control text-uppercase fw-bold" id="tnBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'tnBlokN')" />
+                    <input type="text" class="form-control fw-bold" id="tnBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'tnNominal')" onkeydown="handleBlokNumKeydown(event, 'tnBlokL')" />
+                  </div>
+                </div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tnJenis"><option value="IURAN_RT">Iuran RT</option><option value="HIPAM">HIPAM</option><option value="DONASI">Donasi</option></select></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Periode</label><input type="month" class="form-control" id="tnPeriode" required /></div>
+                <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Nominal</label><input type="number" class="form-control" id="tnNominal" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Keterangan</label><input type="text" class="form-control" id="tnKet" /></div>
+                <div class="col-12"><input type="file" class="form-control" id="tnFoto" accept="image/*" /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Tunai (Auto-Approve)</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Antrean Bukti Bayar</span><input type="text" class="form-control form-control-sm" style="max-width:220px" id="fPendingCari" placeholder="Cari blok / ID..." oninput="renderPendingTrxList()" /></div>
+            <div class="card-app-body" id="listPendingTrx"></div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabAKas">
+          <div class="card-app"><div class="card-app-header"><span class="fw-bold">Saldo per Cost Center</span></div><div class="card-app-body"><div class="row g-3" id="listSaldoCC"></div></div></div>
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Catat Pengeluaran Kas</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handlePengeluaran(event)" class="row g-3">
+                <div class="col-md-3"><select class="form-select" id="exCC"></select></div>
+                <div class="col-md-2"><select class="form-select" id="exRT"><option value="RW 28">RW 28</option><option value="RT 20">RT 20</option><option value="RT 21">RT 21</option><option value="RT 22">RT 22</option></select></div>
+                <div class="col-md-2"><select class="form-select" id="exMetode"><option value="CASH">CASH</option><option value="TRANSFER">TRANSFER</option></select></div>
+                <div class="col-md-2"><input type="number" class="form-control" id="exNominal" placeholder="Nominal" required /></div>
+                <div class="col-md-3"><input type="text" class="form-control" id="exKet" placeholder="Keterangan / PRJ-..." required /></div>
+                <div class="col-12"><input type="file" class="form-control" id="exFoto" accept="image/*" /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Pengeluaran</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app"><div class="card-app-header"><span class="fw-bold">Riwayat Kas</span></div><div class="card-app-body" id="listTrxHistory"></div></div>
+        </div>
+
+        <div class="tab-pane fade" id="tabAHipam">
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Input Meteran Air HIPAM</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleInputMeter(event)" class="row g-3">
+                <div class="col-6 col-md-2">
+                  <div class="input-group">
+                    <input type="text" class="form-control text-uppercase fw-bold" id="mBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'mBlokN'); syncMeterAwal();" />
+                    <input type="text" class="form-control fw-bold" id="mBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'mAkhir'); syncMeterAwal();" onkeydown="handleBlokNumKeydown(event, 'mBlokL')" />
+                  </div>
+                </div>
+                <div class="col-6 col-md-2"><input type="number" class="form-control" id="mAwal" placeholder="Meter Awal" required /></div>
+                <div class="col-6 col-md-2"><input type="number" class="form-control" id="mAkhir" placeholder="Meter Akhir" required /></div>
+                <div class="col-6 col-md-3"><input type="text" class="form-control" id="mKondisi" placeholder="Kondisi (NORMAL)" /></div>
+                <div class="col-md-3"><input type="file" class="form-control" id="mFoto" accept="image/*" /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Meteran</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Update Status HIPAM</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleStatusHipam(event)" class="row g-3">
+                <div class="col-6 col-md-3">
+                  <div class="input-group">
+                    <input type="text" class="form-control text-uppercase fw-bold" id="shBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'shBlokN')" />
+                    <input type="text" class="form-control fw-bold" id="shBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'shStatus')" onkeydown="handleBlokNumKeydown(event, 'shBlokL')" />
+                  </div>
+                </div>
+                <div class="col-6 col-md-3"><select class="form-select" id="shStatus"><option value="AKTIF">AKTIF</option><option value="BLOKIR">BLOKIR</option><option value="NONAKTIF">NONAKTIF</option></select></div>
+                <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">Update Status</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app"><div class="card-app-header"><span class="fw-bold">Riwayat Meteran</span></div><div class="card-app-body" id="listAMeter"></div></div>
+        </div>
+
+        <div class="tab-pane fade" id="tabATiket">
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Tiket, Surat & Pengajuan Edit Data</span><select class="form-select form-select-sm" style="max-width:200px" id="fUpdStatus" onchange="renderAdminTiket()"><option value="ALL">Semua</option><option value="BARU">BARU</option><option value="PENDING_SEKRETARIS">PENDING_SEKRETARIS</option><option value="PROSES">PROSES</option><option value="SELESAI">SELESAI</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option></select></div>
+            <div class="card-app-body" id="listATiket"></div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabAProject">
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Buat Project Baru</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleSubmitProject(event)" class="row g-3">
+                <div class="col-md-4"><input type="text" class="form-control" id="prNama" placeholder="Nama Project" required /></div>
+                <div class="col-md-2"><input type="text" class="form-control" id="prScope" placeholder="RW 28 / RT 20" required /></div>
+                <div class="col-md-3"><input type="number" class="form-control" id="prEst" placeholder="Estimasi Anggaran" required /></div>
+                <div class="col-md-3"><input type="text" class="form-control" id="prPic" placeholder="PIC" required /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Project</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app"><div class="card-app-header"><span class="fw-bold">Daftar Project</span></div><div class="card-app-body" id="listProjects"></div></div>
+        </div>
+
+        <div class="tab-pane fade" id="tabARekap">
+          <div class="card-app">
+            <div class="card-app-header"><span class="fw-bold">Rekap Iuran Warga</span><button class="btn btn-sm btn-success rounded-pill" onclick="exportRekapCSV()"><i class="bi bi-download me-1"></i>Export CSV</button></div>
+            <div class="card-app-body table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>Blok</th><th>RT</th><th>Periode</th><th>Nominal</th><th>Status</th></tr></thead><tbody id="tblRekapWarga"></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="tabAPengaturan">
+          <div class="card-app" id="boxTarifRT">
+            <div class="card-app-header"><span class="fw-bold">Update Tarif Iuran RT</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleUpdateTarif(event)" class="row g-3">
+                <div class="col-md-3"><input type="number" class="form-control" id="trNominal" placeholder="Nominal (Rp)" required /></div>
+                <div class="col-md-3"><input type="date" class="form-control" id="trMulai" required /></div>
+                <div class="col-md-6"><input type="text" class="form-control" id="trKet" placeholder="Keterangan" /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Tarif RT</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app" id="boxTarifHipam">
+            <div class="card-app-header"><span class="fw-bold">Update Tarif HIPAM</span></div>
+            <div class="card-app-body">
+              <form onsubmit="handleUpdateTarifHipam(event)" class="row g-3">
+                <div class="col-md-3"><input type="number" class="form-control" id="thBeban" placeholder="Biaya Beban" required /></div>
+                <div class="col-md-3"><input type="number" class="form-control" id="thPerM3" placeholder="Tarif / m3" required /></div>
+                <div class="col-md-3"><input type="date" class="form-control" id="thMulai" required /></div>
+                <div class="col-md-3"><input type="text" class="form-control" id="thKet" placeholder="Keterangan" /></div>
+                <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Tarif HIPAM</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="card-app" id="boxPengumuman"><div class="card-app-header"><span class="fw-bold">Buat Pengumuman RW</span></div><div class="card-app-body"><form onsubmit="handleSubmitPengumuman(event)" class="row g-3"><div class="col-md-5"><input type="text" class="form-control" id="pgJudul" placeholder="Judul" required/></div><div class="col-md-3"><select class="form-select" id="pgKat"><option value="INFO">INFO</option><option value="PENTING">PENTING</option><option value="KERJA_BAKTI">KERJA BAKTI</option></select></div><div class="col-md-4"><input type="date" class="form-control" id="pgSampai" required/></div><div class="col-12"><textarea class="form-control" id="pgIsi" rows="2" placeholder="Isi pengumuman" required></textarea></div><div class="col-12"><input type="file" class="form-control" id="pgFoto" accept="image/*"/></div><div class="col-12"><button type="submit" class="btn btn-brand">Publikasikan</button></div></form></div></div>
+        </div>
       </div>
     </div>
   </div>
