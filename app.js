@@ -1,6 +1,6 @@
 /**
-- FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
-- Versi: v18.1 (Synced with Code.gs v16.8: Ringkasan Tarif di Atas, Tier HIPAM Bertingkat, Preferensi Admin & SuperAdmin User Management)
+ * FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
+ * Versi: v18.2 (Synced with Code.gs + Fitur Tgl 24 Iuran RT & HIPAM + Validasi Meteran + Mutasi Kas CASH<->TRANSFER)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -123,6 +123,7 @@ function getStatusBadgeClass(st) {
   const s = String(st || '').toUpperCase();
   if (isFinalClosedStatus(s)) return 'bg-danger text-white';
   if (s === 'APPROVED' || s === 'SELESAI' || s === 'LUNAS') return 'bg-success text-white';
+  if (s === 'BELUM_VALIDASI') return 'bg-secondary text-white';
   if (s === 'PENDING' || s === 'PENDING_SEKRETARIS' || s === 'PENDING_RT' || s === 'PENDING_RW' || s === 'PROSES') return 'bg-warning text-dark';
   return 'bg-info-subtle text-info';
 }
@@ -286,7 +287,8 @@ function loadMoreReset(id) {
   st.id = 'cssMobilePolishV172';
   st.textContent = `
     #modalPreview .table-responsive table { min-width: 460px; }
-    .lm-controls { padding: 4px 0; }
+    .lm-controls { position: relative; z-index: 20; padding: 6px 0; pointer-events: auto; }
+    .lm-controls button { position: relative; z-index: 21; pointer-events: auto; cursor: pointer; }
     @media (max-width: 575.98px) {
       #modalPreview .modal-body { padding: 14px; }
       #modalPreview .doc-thumb { max-height: 120px; }
@@ -756,7 +758,7 @@ function ensureRiwayatFilters() {
   const listMtr = document.getElementById('listWMeter');
   if (listMtr && !document.getElementById('wrapFilterWMeter')) {
     const f = document.createElement('div'); f.id = 'wrapFilterWMeter'; f.className = 'row g-2 mb-3';
-    f.innerHTML = `<div class="col-12 col-sm-4"><select id="fWMeterStatus" class="form-select form-select-sm" onchange="renderWMeterList()"><option value="ALL">Semua Status</option><option value="LUNAS">Lunas</option><option value="BELUM">Belum Lunas</option></select></div><div class="col-12 col-sm-8"><input type="text" id="fWMeterCari" class="form-control form-control-sm" placeholder="Cari periode (2026-12)..." oninput="renderWMeterList()" /></div>`;
+    f.innerHTML = `<div class="col-12 col-sm-4"><select id="fWMeterStatus" class="form-select form-select-sm" onchange="renderWMeterList()"><option value="ALL">Semua Status</option><option value="LUNAS">Lunas</option><option value="BELUM">Belum Lunas</option><option value="BELUM_VALIDASI">Menunggu Validasi</option></select></div><div class="col-12 col-sm-8"><input type="text" id="fWMeterCari" class="form-control form-control-sm" placeholder="Cari periode (2026-12)..." oninput="renderWMeterList()" /></div>`;
     listMtr.parentNode.insertBefore(f, listMtr);
   }
 }
@@ -781,11 +783,19 @@ function renderWMeterList() {
   const q = (document.getElementById('fWMeterCari')?.value || '').toLowerCase();
   const mtr = (DASH?.myMeter || []).filter(m => {
     const sb = String(m.Status_Bayar || '').toUpperCase();
-    const matchSt = stFilter === 'ALL' || (stFilter === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS');
+    const matchSt = stFilter === 'ALL'
+      || (stFilter === 'LUNAS' ? sb === 'LUNAS'
+        : stFilter === 'BELUM_VALIDASI' ? sb === 'BELUM_VALIDASI'
+        : (sb !== 'LUNAS' && sb !== 'BELUM_VALIDASI'));
     const matchQ = !q || String(m.Periode || '').toLowerCase().includes(q);
     return matchSt && matchQ;
   });
-  setHtml('listWMeter', mtr.length ? mtr.slice().reverse().map(m => `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`).join('') : '<div class="text-muted small">Tidak ada data meter air yang cocok.</div>');
+  setHtml('listWMeter', mtr.length ? mtr.slice().reverse().map(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const badgeCls = sb === 'LUNAS' ? 'bg-success' : (sb === 'BELUM_VALIDASI' ? 'bg-secondary text-white' : 'bg-warning text-dark');
+    const badgeTxt = sb === 'BELUM_VALIDASI' ? 'BELUM VALIDASI' : m.Status_Bayar;
+    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">Periode ${m.Periode} • ${m.Pemakaian_M3} m³</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir}</div></div><div class="d-flex gap-2 align-items-center"><div class="text-end me-1"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge ${badgeCls} rounded-pill">${badgeTxt}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye me-1"></i>Preview</button></div></div>`;
+  }).join('') : '<div class="text-muted small">Tidak ada data meter air yang cocok.</div>');
 }
 
 function renderBannerPendingWarga() {
@@ -899,10 +909,17 @@ function updateSimulasiHipamUI() {
 function renderWargaDashboard() {
   renderPengumumanBoard(DASH.pengumuman || []);
   const info = DASH.tagihanInfo || {};
+  const tglHariIni = new Date().getDate();
+  const isPeriodeBerikutnyaTerbuka = tglHariIni >= 24;
+
   setText('wHomeTotal', rp(info.totalAkumulasi));
-  setText('wHomeTagihanInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan bulan ini lunas!');
+  setText('wHomeTagihanInfo', info.totalAkumulasi > 0
+    ? (isPeriodeBerikutnyaTerbuka ? 'Tagihan periode berikutnya sudah terbuka (mulai tgl 24)' : 'Segera lunasi sebelum jatuh tempo')
+    : 'Semua tagihan bulan ini lunas!');
   setText('wKpiTotal', rp(info.totalAkumulasi));
-  setText('wKpiInfo', info.totalAkumulasi > 0 ? 'Segera lunasi sebelum jatuh tempo' : 'Semua tagihan lunas!');
+  setText('wKpiInfo', info.totalAkumulasi > 0
+    ? (isPeriodeBerikutnyaTerbuka ? 'Termasuk tagihan periode berikutnya (buka tgl 24)' : 'Segera lunasi sebelum jatuh tempo')
+    : 'Semua tagihan lunas!');
   setText('wKpiIuran', rp(info.iuranTotal));
   setText('wKpiIuranStatus', info.iuranTotal > 0 ? 'Belum Lunas' : 'Lunas');
   setText('wKpiHipam', rp(info.hipamTotal));
@@ -932,7 +949,7 @@ function renderWargaDashboard() {
   renderKalkulatorHipamWarga();
 
   const tagihanCard = document.querySelector('#colHomeTagihan .kpi-card');
-  if (tagihanCard && info.totalAkumulasi > 0 && new Date().getDate() > 15) {
+  if (tagihanCard && info.totalAkumulasi > 0 && tglHariIni > 15 && !isPeriodeBerikutnyaTerbuka) {
     tagihanCard.classList.remove('kpi-grad-teal'); tagihanCard.classList.add('kpi-grad-amber');
     setText('wHomeTagihanInfo', 'Melewati jatuh tempo tgl 15 — mohon segera dilunasi');
   }
@@ -981,8 +998,25 @@ function openPreviewTrx(id, isAdmin) {
 function openPreviewMeter(id) {
   const m = [...(DASH?.meterList || []), ...(DASH?.myMeter || [])].find(x => x.ID_Meter === id);
   if (!m) return;
-  const html = `<div class="row g-2 mb-3"><div class="col-6"><strong>ID Meter:</strong><br/>${m.ID_Meter}</div><div class="col-6"><strong>Periode:</strong><br/>${m.Periode}</div><div class="col-6"><strong>Blok / RT:</strong><br/>${m.ID_Rumah} (${m.RT})</div><div class="col-6"><strong>Status Bayar:</strong><br/><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'}">${m.Status_Bayar}</span></div><div class="col-6"><strong>Meter Awal → Akhir:</strong><br/>${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div><div class="col-6"><strong>Tagihan:</strong><br/><span class="fs-5 fw-bold text-info">${rp(m.Tagihan_Rp)}</span></div></div>${renderEmbedBlock(m.Link_Foto, 'Buka Foto Meteran di Tab Baru', 'btn-info text-white')}`;
-  showModalPreview('<i class="bi bi-droplet-fill me-2"></i>Preview Meter Air HIPAM', html);
+  const sb = String(m.Status_Bayar || '').toUpperCase();
+  const badgeCls = sb === 'LUNAS' ? 'bg-success' : (sb === 'BELUM_VALIDASI' ? 'bg-secondary text-white' : 'bg-warning text-dark');
+  const f = getAdminRoleFlags();
+  const canValidate = SESSION?.role !== 'Warga' && (f.isSuper || f.isHipam) && sb === 'BELUM_VALIDASI';
+
+  const html = `<div class="row g-2 mb-3">
+    <div class="col-6"><strong>ID Meter:</strong><br/>${m.ID_Meter}</div>
+    <div class="col-6"><strong>Periode:</strong><br/>${m.Periode}</div>
+    <div class="col-6"><strong>Blok / RT:</strong><br/>${m.ID_Rumah} (${m.RT})</div>
+    <div class="col-6"><strong>Status Bayar:</strong><br/><span class="badge ${badgeCls}">${sb === 'BELUM_VALIDASI' ? 'BELUM VALIDASI' : m.Status_Bayar}</span></div>
+    <div class="col-6"><strong>Meter Awal → Akhir:</strong><br/>${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div>
+    <div class="col-6"><strong>Tagihan:</strong><br/><span class="fs-5 fw-bold text-info">${rp(m.Tagihan_Rp)}</span></div>
+  </div>${renderEmbedBlock(m.Link_Foto, 'Buka Foto Meteran di Tab Baru', 'btn-info text-white')}`;
+
+  const footer = (canValidate
+    ? `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); validasiMeteranHipam('${m.ID_Meter}')"><i class="bi bi-check2-circle me-1"></i>Validasi Tagihan</button>`
+    : '') + '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+
+  showModalPreview('<i class="bi bi-droplet-fill me-2"></i>Preview Meter Air HIPAM', html, footer);
 }
 
 function openPreviewTiket(id, isAdmin) {
@@ -1026,7 +1060,12 @@ function ensureAdminFilters() {
   const listMtr = document.getElementById('listAMeter');
   if (listMtr && !document.getElementById('wrapFilterAMeter')) {
     const f = document.createElement('div'); f.id = 'wrapFilterAMeter'; f.className = 'row g-2 mb-3';
-    f.innerHTML = `<div class="col-12 col-sm-4"><select id="fAMeterStatus" class="form-select form-select-sm" onchange="renderAdminMeter()"><option value="ALL">Semua Status Bayar</option><option value="LUNAS">LUNAS</option><option value="BELUM">BELUM LUNAS</option></select></div><div class="col-12 col-sm-8"><input type="text" id="fAMeterCari" class="form-control form-control-sm" placeholder="Cari blok (A-01) atau periode (202612)..." oninput="renderAdminMeter()" /></div>`;
+    f.innerHTML = `<div class="col-12 col-sm-4"><select id="fAMeterStatus" class="form-select form-select-sm" onchange="renderAdminMeter()">
+      <option value="ALL">Semua Status Bayar</option>
+      <option value="BELUM_VALIDASI">BELUM VALIDASI</option>
+      <option value="BELUM">BELUM LUNAS</option>
+      <option value="LUNAS">LUNAS</option>
+    </select></div>`;
     listMtr.parentNode.insertBefore(f, listMtr);
   }
   const listTkt = document.getElementById('listATiket');
@@ -1047,6 +1086,7 @@ function renderAdminDashboard() {
   ensureAdminFilters();
   ensureRekapHipamCard();
   ensureKasMasukCard();
+  ensureMutasiKasCard();
   syncKasMasukRBAC();
   ensureVerifHistoryCard();
   ensureProjectLkbSpsUI();
@@ -1108,17 +1148,71 @@ function renderAdminTrxHistory() {
   const list = (DASH.trxHistory || []).filter(t => (tipeF === 'ALL' || String(t.Tipe || '').toUpperCase() === tipeF) && (ccF === 'ALL' || String(t.ID_CC || '').toUpperCase() === ccF) && (metF === 'ALL' || String(t.Metode || '').toUpperCase() === metF) && (!q || String(t.ID_Rumah_Ref || '').toLowerCase().includes(q) || String(t.Keterangan || '').toLowerCase().includes(q) || String(t.ID_Transaksi || '').toLowerCase().includes(q) || String(t.Mode_Ref || '').toLowerCase().includes(q))).slice(0, 60);
   setHtml('listTrxHistory', list.length ? list.map(t => {
     const st = String(t.Status_Verif || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
-    return `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref} ${isClosed ? `<span class="badge bg-danger rounded-pill ms-1">${st}</span>` : ''}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.Metode || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button>${!isClosed ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button>` : ''}</div></div></div>`;
+    const isMutasi = String(t.Mode_Ref || '').toUpperCase() === 'MUTASI_KAS';
+    const badgeMutasi = isMutasi ? '<span class="badge bg-primary-subtle text-primary rounded-pill ms-1">MUTASI</span>' : '';
+    return `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref} ${badgeMutasi}${isClosed ? `<span class="badge bg-danger rounded-pill ms-1">${st}</span>` : ''}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.Metode || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button>${!isClosed ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button>` : ''}</div></div></div>`;
   }).join('') : '<div class="text-muted small">Tidak ada riwayat kas yang cocok.</div>');
 }
 
 function renderAdminMeter() {
-  const stF = document.getElementById('fAMeterStatus')?.value || 'ALL', q = (document.getElementById('fAMeterCari')?.value || '').toLowerCase();
+  const stF = document.getElementById('fAMeterStatus')?.value || 'ALL';
+  const q = (document.getElementById('fAMeterCari')?.value || '').toLowerCase();
+  const f = getAdminRoleFlags();
+  const canValidate = f.isSuper || f.isHipam;
+
   const list = (DASH.meterList || []).slice().reverse().filter(m => {
     const sb = String(m.Status_Bayar || '').toUpperCase();
-    return (stF === 'ALL' || (stF === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS')) && (!q || String(m.ID_Rumah || '').toLowerCase().includes(q) || String(m.Periode || '').toLowerCase().includes(q) || String(m.RT || '').toLowerCase().includes(q));
+    const matchSt =
+      stF === 'ALL' ||
+      (stF === 'LUNAS' ? sb === 'LUNAS' :
+      stF === 'BELUM_VALIDASI' ? sb === 'BELUM_VALIDASI' :
+      (sb !== 'LUNAS' && sb !== 'BELUM_VALIDASI'));
+    return matchSt && (!q || String(m.ID_Rumah || '').toLowerCase().includes(q) || String(m.Periode || '').toLowerCase().includes(q) || String(m.RT || '').toLowerCase().includes(q));
   }).slice(0, 60);
-  setHtml('listAMeter', list.length ? list.map(m => `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${m.ID_Rumah} (${m.RT}) • ${m.Periode}</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><div class="text-start text-sm-end"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye"></i></button></div></div>`).join('') : '<div class="text-muted small">Tidak ada data meteran yang cocok.</div>');
+
+  setHtml('listAMeter', list.length ? list.map(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const isLunas = sb === 'LUNAS';
+    const isWaitVal = sb === 'BELUM_VALIDASI';
+    const badgeCls = isLunas ? 'bg-success' : (isWaitVal ? 'bg-secondary text-white' : 'bg-warning text-dark');
+    const badgeTxt = isWaitVal ? 'BELUM VALIDASI' : m.Status_Bayar;
+
+    return `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+      <div>
+        <div class="fw-bold">${m.ID_Rumah} (${m.RT}) • ${m.Periode}</div>
+        <div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div>
+      </div>
+      <div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2 flex-wrap">
+        <div class="text-start text-sm-end">
+          <div class="fw-bold">${rp(m.Tagihan_Rp)}</div>
+          <span class="badge ${badgeCls} rounded-pill">${badgeTxt}</span>
+        </div>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye"></i></button>
+          ${(isWaitVal && canValidate) ? `<button class="btn btn-sm btn-success rounded-pill px-3" onclick="validasiMeteranHipam('${m.ID_Meter}')"><i class="bi bi-check2-circle me-1"></i>Validasi</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Tidak ada data meteran yang cocok.</div>');
+}
+
+async function validasiMeteranHipam(id_meter) {
+  const conf = await Swal.fire({
+    title: 'Validasi Meteran HIPAM?',
+    text: `Data ${id_meter} akan divalidasi dan berubah status menjadi tagihan BELUM (siap ditagihkan ke warga).`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#198754',
+    confirmButtonText: 'Ya, Validasi'
+  });
+  if (!conf.isConfirmed) return;
+  const r = await api({
+    action: 'validasiMeteranHipam',
+    id_admin: SESSION.id_admin,
+    id_meter
+  }, 'Memvalidasi Meteran...', 'Mengubah status menjadi BELUM.', true);
+  Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error');
+  if (r.ok) loadDashboard();
 }
 
 function renderAdminTiket() {
@@ -1191,6 +1285,7 @@ function ensureRekapHipamCard() {
           <div class="col-6 col-md-3">
             <select id="fAHipamStatus" class="form-select form-select-sm" onchange="renderRekapHipam()">
               <option value="ALL">Semua Status</option>
+              <option value="BELUM_VALIDASI">BELUM VALIDASI</option>
               <option value="BELUM">BELUM LUNAS</option>
               <option value="LUNAS">LUNAS</option>
             </select>
@@ -1232,7 +1327,10 @@ function renderRekapHipam() {
   const rows = (DASH?.meterList || []).slice().reverse().filter(m => {
     const sb = String(m.Status_Bayar || '').toUpperCase();
     const matchRT = rtF === 'ALL' || String(m.RT || '').toUpperCase() === rtF;
-    const matchSt = stF === 'ALL' || (stF === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS');
+    const matchSt = stF === 'ALL'
+      || (stF === 'LUNAS' ? sb === 'LUNAS'
+        : stF === 'BELUM_VALIDASI' ? sb === 'BELUM_VALIDASI'
+        : (sb !== 'LUNAS' && sb !== 'BELUM_VALIDASI'));
     const matchQ = !q || String(m.ID_Rumah || '').toLowerCase().includes(q) || String(m.Periode || '').toLowerCase().includes(q);
     return matchRT && matchSt && matchQ;
   });
@@ -1240,12 +1338,14 @@ function renderRekapHipam() {
   setHtml('tblRekapHipam', rows.length ? rows.map(m => {
     const sb = String(m.Status_Bayar || '').toUpperCase();
     const isLunas = sb === 'LUNAS';
+    const isWaitVal = sb === 'BELUM_VALIDASI';
+    const badgeCls = isLunas ? 'bg-success' : (isWaitVal ? 'bg-secondary text-white' : 'bg-warning text-dark');
     const idUp = String(m.ID_Rumah || '').toUpperCase();
     let waNorm = String(phoneMap[idUp] || '').replace(/\D/g, '');
     if (waNorm.startsWith('0')) waNorm = '62' + waNorm.slice(1);
 
     const msg = encodeURIComponent(`Halo Bapak/Ibu warga Blok ${m.ID_Rumah} (${m.RT}), mengingatkan untuk pembayaran tagihan air HIPAM periode ${m.Periode} (pemakaian ${m.Pemakaian_M3} m³) sebesar ${rp(m.Tagihan_Rp)}. Terima kasih.`);
-    const waBtn = (!isLunas && waNorm)
+    const waBtn = (!isLunas && !isWaitVal && waNorm)
       ? `<a href="https://wa.me/${waNorm}?text=${msg}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill ms-2 py-0 px-2" title="Kirim Pengingat WA"><i class="bi bi-whatsapp"></i></a>`
       : '';
 
@@ -1256,7 +1356,7 @@ function renderRekapHipam() {
       <td class="text-nowrap">${m.Pemakaian_M3} m³</td>
       <td class="text-nowrap fw-semibold">${rp(m.Tagihan_Rp)}</td>
       <td class="text-nowrap">
-        <span class="badge bg-${isLunas ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span>${waBtn}
+        <span class="badge ${badgeCls} rounded-pill">${isWaitVal ? 'BELUM VALIDASI' : m.Status_Bayar}</span>${waBtn}
       </td>
     </tr>`;
   }).join('') : '<tr><td colspan="6" class="text-center text-muted small py-3">Tidak ada data tagihan HIPAM yang cocok.</td></tr>');
@@ -1275,7 +1375,7 @@ function exportRekapHipamCSV() {
   a.click();
 }
 
-// ==================== KAS MASUK, RBAC HIPAM & AUTO NOMINAL TUNAI ====================
+// ==================== KAS MASUK, MUTASI KAS, RBAC HIPAM & AUTO NOMINAL TUNAI ====================
 function applyHipamRoleLockUI() {
   const f = getAdminRoleFlags();
   const tnJenis = document.getElementById('tnJenis');
@@ -1301,8 +1401,15 @@ function syncNominalTunai() {
   if (jenis === 'IURAN_RT') nomEl.value = DASH.activeTarif?.iuran_rt || 40000;
   else if (jenis === 'HIPAM') {
     const blok = getSplitBlok('tnBlokL', 'tnBlokN');
-    nomEl.value = blok ? ((DASH.meterList || []).filter(m => String(m.ID_Rumah || '').toUpperCase() === blok && String(m.Status_Bayar || '').toUpperCase() !== 'LUNAS').reduce((s, m) => s + Number(m.Tagihan_Rp || 0), 0) || '') : '';
-  } else nomEl.value = '';
+    nomEl.value = blok
+      ? ((DASH.meterList || [])
+          .filter(m => {
+            const sb = String(m.Status_Bayar || '').toUpperCase();
+            return String(m.ID_Rumah || '').toUpperCase() === blok && sb === 'BELUM';
+          })
+          .reduce((s, m) => s + Number(m.Tagihan_Rp || 0), 0) || '')
+      : '';
+  }
 }
 
 function attachTunaiAutoListeners() {
@@ -1331,6 +1438,113 @@ function syncKasMasukRBAC() {
   const inCC = document.getElementById('inCC');
   if (inCC && DASH?.saldoCC?.length) {
     inCC.innerHTML = DASH.saldoCC.filter(c => f.isSuper || (f.isHipam ? String(c.id_cc).toUpperCase() === 'CC-HIPAM' : String(c.id_cc).toUpperCase() !== 'CC-HIPAM')).map(c => `<option value="${c.id_cc}">${c.id_cc} - ${c.nama}</option>`).join('');
+  }
+  const mkCC = document.getElementById('mkCC');
+  if (mkCC && DASH?.saldoCC?.length) {
+    mkCC.innerHTML = DASH.saldoCC
+      .filter(c => f.isSuper || (f.isHipam ? String(c.id_cc).toUpperCase() === 'CC-HIPAM' : String(c.id_cc).toUpperCase() !== 'CC-HIPAM'))
+      .map(c => `<option value="${c.id_cc}">${c.id_cc} - ${c.nama}</option>`)
+      .join('');
+  }
+}
+
+function ensureMutasiKasCard() {
+  const tab = document.getElementById('tabAKas');
+  const histCard = document.getElementById('listTrxHistory')?.closest('.card-app');
+  if (!tab || document.getElementById('boxMutasiKas')) return;
+
+  const div = document.createElement('div');
+  div.id = 'boxMutasiKas';
+  div.className = 'card-app';
+  div.innerHTML = `
+    <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-bold"><i class="bi bi-arrow-left-right text-primary me-2"></i>Pindah Saldo / Mutasi Kas (CASH ⇄ TRANSFER)</span>
+      <span class="badge bg-primary-subtle text-primary rounded-pill">2 Baris Berpasangan (OUT &amp; IN)</span>
+    </div>
+    <div class="card-app-body">
+      <form onsubmit="handleMutasiKas(event)" class="row g-3">
+        <div class="col-12 col-md-3">
+          <label class="form-label small fw-semibold mb-1">Cost Center</label>
+          <select class="form-select" id="mkCC" required></select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small fw-semibold mb-1">Dari</label>
+          <select class="form-select" id="mkDari" onchange="syncMutasiTujuan()" required>
+            <option value="CASH">CASH (Tunai)</option>
+            <option value="TRANSFER">TRANSFER (Bank)</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small fw-semibold mb-1">Ke</label>
+          <select class="form-select" id="mkKe" disabled>
+            <option value="TRANSFER">TRANSFER (Bank)</option>
+            <option value="CASH">CASH (Tunai)</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label small fw-semibold mb-1">Nominal Pindah Saldo (Rp)</label>
+          <input type="number" class="form-control" id="mkNominal" min="1" required />
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label small fw-semibold mb-1">Keterangan</label>
+          <input type="text" class="form-control" id="mkKet" placeholder="Contoh: Setor tunai iuran ke rekening BCA" required />
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label small fw-semibold mb-1">Bukti Setor / Tarik (Opsional)</label>
+          <input type="file" class="form-control" id="mkFoto" accept="image/*" />
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary rounded-pill px-4">
+            <i class="bi bi-arrow-left-right me-1"></i>Simpan Pindah Saldo
+          </button>
+        </div>
+      </form>
+    </div>`;
+  histCard ? tab.insertBefore(div, histCard) : tab.appendChild(div);
+  syncMutasiTujuan();
+}
+
+function syncMutasiTujuan() {
+  const dari = document.getElementById('mkDari')?.value || 'CASH';
+  const keEl = document.getElementById('mkKe');
+  if (keEl) keEl.value = dari === 'CASH' ? 'TRANSFER' : 'CASH';
+}
+
+async function handleMutasiKas(e) {
+  e.preventDefault();
+  const id_cc = document.getElementById('mkCC').value;
+  const dari_metode = document.getElementById('mkDari').value;
+  const ke_metode = dari_metode === 'CASH' ? 'TRANSFER' : 'CASH';
+  const nominal = Number(document.getElementById('mkNominal').value || 0);
+  const keterangan = document.getElementById('mkKet').value;
+
+  if (nominal <= 0) return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+
+  const conf = await Swal.fire({
+    title: 'Konfirmasi Pindah Saldo',
+    html: `Pindahkan <strong>${rp(nominal)}</strong><br/>dari <strong>${dari_metode}</strong> ke <strong>${ke_metode}</strong> (${id_cc})?`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Pindahkan'
+  });
+  if (!conf.isConfirmed) return;
+
+  const res = await api({
+    action: 'submitMutasiKas',
+    id_admin: SESSION.id_admin,
+    id_cc,
+    dari_metode,
+    ke_metode,
+    nominal,
+    keterangan,
+    foto_base64: await fileToBase64(document.getElementById('mkFoto').files[0])
+  }, 'Memproses Pindah Saldo...', 'Mencatat pasangan OUT & IN ke buku kas.', true);
+
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    e.target.reset();
+    syncMutasiTujuan();
+    loadDashboard();
   }
 }
 
@@ -1556,11 +1770,10 @@ function openDetailProject(id_project) {
     <div class="mb-3"><strong class="small d-block mb-1">Dokumen Persetujuan:</strong>${docs.length ? docs.map(d => `<span class="badge bg-primary-subtle text-primary border rounded-pill me-1 mb-1">${DOC_LABELS_V177[d] || d}</span>`).join('') : '<span class="small text-muted">Tidak ada dokumen wajib dipilih.</span>'}</div>
     <div class="mb-3"><strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}</div>
     <div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>
-    
     <div class="mb-3 mt-3">
-    <strong class="small d-block mb-1">Sumbangan Barang / Jasa (SPS): ${spsList.length} item — Total <span class="text-success">${rp(spsTotal)}</span></strong>
-    <div class="small text-muted mb-1">Total Capaian Project (Realisasi Kas + SPS): <strong class="text-primary">${rp(totalCapaian)}</strong></div>
-    ${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)} ${x.ID_LKB_Ref ? `<span class="badge bg-info-subtle text-info">${x.ID_LKB_Ref}</span>` : ''} ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="ms-1">[Foto]</a>` : ''}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}
+      <strong class="small d-block mb-1">Sumbangan Barang / Jasa (SPS): ${spsList.length} item — Total <span class="text-success">${rp(spsTotal)}</span></strong>
+      <div class="small text-muted mb-1">Total Capaian Project (Realisasi Kas + SPS): <strong class="text-primary">${rp(totalCapaian)}</strong></div>
+      ${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)} ${x.ID_LKB_Ref ? `<span class="badge bg-info-subtle text-info">${x.ID_LKB_Ref}</span>` : ''} ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="ms-1">[Foto]</a>` : ''}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}
     </div>`;
   const footer = `<button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button><button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button><button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>`;
   showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
@@ -1619,12 +1832,11 @@ async function promptTutupProject(id_project, nama, est, real) {
   Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error'); if (r.ok) loadDashboard();
 }
 
-// ==================== PENGATURAN ADMIN (v18.1 — SYNCED CODE.GS v16.8) ====================
+// ==================== PENGATURAN ADMIN (v18.2 — SYNCED CODE.GS) ====================
 function ensurePengaturanListsUI() {
   const tab = document.getElementById('tabAPengaturan');
   if (!tab) return;
 
-  // 1. Ringkasan Tarif Aktif -> taruh PALING ATAS tab Pengaturan
   let boxTarif = document.getElementById('boxRiwayatTarifAdmin');
   if (!boxTarif) {
     boxTarif = document.createElement('div');
@@ -1641,7 +1853,6 @@ function ensurePengaturanListsUI() {
     tab.insertBefore(boxTarif, tab.firstChild);
   }
 
-  // 2. Inject Editor Tier HIPAM Bertingkat ke dalam boxTarifHipam
   const formHipam = document.querySelector('#boxTarifHipam form');
   if (formHipam && !document.getElementById('wrapAdminHipamTiers')) {
     const tierWrap = document.createElement('div');
@@ -1662,7 +1873,6 @@ function ensurePengaturanListsUI() {
     btnCol ? formHipam.insertBefore(tierWrap, btnCol) : formHipam.appendChild(tierWrap);
   }
 
-  // 3. Daftar Pengumuman Aktif
   if (!document.getElementById('boxListPengumumanAdmin')) {
     const div = document.createElement('div');
     div.id = 'boxListPengumumanAdmin';
@@ -1673,7 +1883,6 @@ function ensurePengaturanListsUI() {
     tab.appendChild(div);
   }
 
-  // 4. Card Preferensi Admin (semua role admin — synced ke updateMyAdminProfile)
   if (!document.getElementById('boxPreferensiAdmin')) {
     const div = document.createElement('div');
     div.id = 'boxPreferensiAdmin';
@@ -1712,7 +1921,6 @@ function ensurePengaturanListsUI() {
     tab.appendChild(div);
   }
 
-  // 5. Panel SuperAdmin (khusus SUPERADMIN — synced ke getAdminUsers & toggleAdminUserStatus)
   const f = getAdminRoleFlags();
   let boxSuper = document.getElementById('boxSuperAdminPanel');
   if (f.isSuper && !boxSuper) {
