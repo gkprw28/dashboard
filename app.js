@@ -3186,3 +3186,339 @@ renderWargaDashboard = function() {
     </div>`;
   }).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
 };
+// =========================================================================
+// PATCH v17.7 — PROJECT LENGKAP: DETAIL, DOKUMEN, FOTO REALISASI & GENERATOR PROPOSAL
+// =========================================================================
+
+// 1. Upgrade Form Buat Project Baru di #tabAProject
+function upgradeFormProjectUI() {
+  const form = document.querySelector('#tabAProject form[onsubmit="handleSubmitProject(event)"]');
+  if (!form || form.dataset.upgradedV177) return;
+  form.dataset.upgradedV177 = '1';
+
+  form.innerHTML = `
+    <div class="col-12 col-md-5">
+      <label class="form-label small fw-semibold mb-1">Nama Project</label>
+      <input type="text" class="form-control" id="prNama" placeholder="Contoh: Perbaikan Drainase Blok C" required />
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Scope</label>
+      <select class="form-select" id="prScope" required>
+        <option value="RW 28">RW 28</option>
+        <option value="RT 20">RT 20</option>
+        <option value="RT 21">RT 21</option>
+        <option value="RT 22">RT 22</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Estimasi Anggaran (Rp)</label>
+      <input type="number" class="form-control" id="prEst" placeholder="0" min="0" required />
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small fw-semibold mb-1">PIC</label>
+      <input type="text" class="form-control" id="prPic" placeholder="Nama PIC" required />
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Tgl Mulai</label>
+      <input type="date" class="form-control" id="prMulai" />
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Tgl Selesai (Target)</label>
+      <input type="date" class="form-control" id="prSelesai" />
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label small fw-semibold mb-1">Detail / Latar Belakang Project</label>
+      <textarea class="form-control" id="prKet" rows="2" placeholder="Tujuan, lokasi, manfaat bagi warga..."></textarea>
+    </div>
+    <div class="col-12">
+      <label class="form-label small fw-semibold mb-1 d-block">Dokumen Persetujuan yang Dibutuhkan (Opsional)</label>
+      <div class="d-flex flex-wrap gap-3 p-2 px-3 bg-light rounded-3 border small">
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="SURAT_RT" />Surat Izin RT</label>
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="SURAT_RW" />Persetujuan RW 28</label>
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="SURAT_KELURAHAN" />Pemberitahuan Kelurahan</label>
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="SURAT_KECAMATAN" />Izin Kecamatan / Dinas</label>
+        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="RAB" />Dokumen RAB</label>
+        <label class="form-check-label text-primary fw-semibold"><input type="checkbox" class="form-check-input me-1 pr-doc-chk" value="PROPOSAL_SPONSOR" />Proposal Sponsorship</label>
+      </div>
+    </div>
+    <div class="col-12">
+      <button type="submit" class="btn btn-brand rounded-pill px-4"><i class="bi bi-plus-circle me-1"></i>Simpan Project</button>
+    </div>
+  `;
+}
+
+// 2. Override handleSubmitProject
+handleSubmitProject = async function(e) {
+  e.preventDefault();
+  const docs = Array.from(document.querySelectorAll('.pr-doc-chk:checked')).map(c => c.value);
+  const res = await api(
+    {
+      action: 'submitProject',
+      id_admin: SESSION.id_admin,
+      nama: document.getElementById('prNama').value,
+      rt_scope: document.getElementById('prScope').value,
+      est_anggaran: document.getElementById('prEst').value,
+      pic: document.getElementById('prPic').value,
+      tgl_mulai: document.getElementById('prMulai')?.value || '',
+      tgl_selesai: document.getElementById('prSelesai')?.value || '',
+      keterangan: document.getElementById('prKet')?.value || '',
+      dokumen_wajib: docs.join(',')
+    },
+    'Menyimpan Project...',
+    'Menyimpan detail & kebutuhan dokumen project.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { e.target.reset(); loadDashboard(); }
+};
+
+// 3. Helper label dokumen & ambil kontak WA RW/Sekretaris/Bendahara dari DASH.kontakPenting
+const DOC_LABELS_V177 = {
+  SURAT_RT: 'Surat Izin RT',
+  SURAT_RW: 'Persetujuan RW 28',
+  SURAT_KELURAHAN: 'Pemberitahuan Kelurahan',
+  SURAT_KECAMATAN: 'Izin Kecamatan / Dinas',
+  RAB: 'Dokumen RAB',
+  PROPOSAL_SPONSOR: 'Proposal Sponsorship'
+};
+
+function getSponsorContactsText() {
+  const list = (DASH && Array.isArray(DASH.kontakPenting)) ? DASH.kontakPenting : [];
+  const match = list.filter(k => {
+    const tag = `${k.nama || ''} ${k.role || ''}`.toUpperCase();
+    return tag.includes('RW') || tag.includes('SEKRETARIS') || tag.includes('BENDAHARA');
+  });
+  return match.length ? match : list.slice(0, 3);
+}
+
+// 4. Override renderProjects dengan tombol Detail, + Realisasi, & Selesai
+renderProjects = function() {
+  const list = DASH.projectList || [];
+  const f = getAdminRoleFlags();
+  const canEdit = f.isSuper || f.isBend || f.isRT;
+
+  setHtml('listProjects', list.length ? list.map(p => {
+    const isDone = String(p.Status || '').toUpperCase() === 'SELESAI';
+    const est = Number(p.Est_Anggaran_Rp || 0);
+    const real = Number(p.Realisasi_Rp || 0);
+    const pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
+    const docs = String(p.Dokumen_Wajib || '').split(',').map(s => s.trim()).filter(Boolean);
+    const needSponsor = docs.includes('PROPOSAL_SPONSOR');
+
+    return `<div class="list-item-card">
+      <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
+        <div class="flex-grow-1">
+          <div class="fw-bold">
+            ${p.Nama_Project} (${p.RT_Scope})
+            ${isDone ? '<span class="badge bg-secondary rounded-pill ms-1">SELESAI</span>' : '<span class="badge bg-success-subtle text-success rounded-pill ms-1">AKTIF</span>'}
+            ${needSponsor ? '<span class="badge bg-primary-subtle text-primary rounded-pill ms-1">Sponsor</span>' : ''}
+          </div>
+          <div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC || '-'} ${p.Tgl_Mulai ? `• ${fmtTgl(p.Tgl_Mulai)}` : ''}</div>
+          ${p.Keterangan ? `<div class="small text-muted mt-1">${p.Keterangan}</div>` : ''}
+          <div class="progress mt-2" style="height:6px;max-width:340px;border-radius:99px;">
+            <div class="progress-bar bg-${pct >= 100 ? 'success' : 'primary'}" style="width:${pct}%"></div>
+          </div>
+          <div class="small text-muted mt-1">Realisasi: <strong>${rp(real)}</strong> / ${rp(est)} (${pct}%)</div>
+        </div>
+        <div class="d-flex flex-column align-items-start align-items-md-end justify-content-between gap-2">
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openDetailProject('${p.ID_Project}')"><i class="bi bi-eye me-1"></i>Detail</button>
+            ${(!isDone && canEdit) ? `<button class="btn btn-sm btn-success rounded-pill" onclick="promptRealisasiProject('${p.ID_Project}', '${String(p.Nama_Project).replace(/'/g, "\\'")}')"><i class="bi bi-camera me-1"></i>+ Realisasi</button>` : ''}
+            ${(!isDone && canEdit) ? `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptTutupProject('${p.ID_Project}', '${String(p.Nama_Project).replace(/'/g, "\\'")}', ${est}, ${real})"><i class="bi bi-check2-circle me-1"></i>Selesai</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada project.</div>');
+};
+
+// 5. Modal Input Realisasi Project + Upload Foto Nota/Lapangan
+async function promptRealisasiProject(id_project, nama) {
+  const ccOpts = (DASH?.saldoCC || []).map(c => `<option value="${c.id_cc}" ${c.id_cc === 'CC-P' ? 'selected' : ''}>${c.id_cc} - ${c.nama}</option>`).join('');
+  const { value: form } = await Swal.fire({
+    title: 'Catat Realisasi Project',
+    html: `
+      <div class="text-start small mb-2 fw-semibold text-primary">${nama} (${id_project})</div>
+      <div class="text-start mb-2">
+        <label class="form-label small mb-1">Sumber Dana (Cost Center)</label>
+        <select id="swPrjCC" class="form-select form-select-sm">${ccOpts}</select>
+      </div>
+      <div class="row g-2 mb-2 text-start">
+        <div class="col-6">
+          <label class="form-label small mb-1">Nominal (Rp)</label>
+          <input type="number" id="swPrjNom" class="form-control form-control-sm" min="1" placeholder="Nominal" />
+        </div>
+        <div class="col-6">
+          <label class="form-label small mb-1">Metode</label>
+          <select id="swPrjMet" class="form-select form-select-sm"><option value="CASH">CASH</option><option value="TRANSFER">TRANSFER</option></select>
+        </div>
+      </div>
+      <div class="text-start mb-2">
+        <label class="form-label small mb-1">Keterangan Belanja</label>
+        <input type="text" id="swPrjKet" class="form-control form-control-sm" placeholder="Contoh: Beli semen 5 sak" />
+      </div>
+      <div class="text-start">
+        <label class="form-label small mb-1">Foto Nota / Bukti Lapangan</label>
+        <input type="file" id="swPrjFoto" class="form-control form-control-sm" accept="image/*" />
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Simpan Realisasi',
+    preConfirm: async () => {
+      const nom = Number(document.getElementById('swPrjNom').value || 0);
+      if (nom <= 0) { Swal.showValidationMessage('Nominal wajib lebih dari 0'); return false; }
+      const file = document.getElementById('swPrjFoto').files[0];
+      const foto_base64 = file ? await fileToBase64(file) : '';
+      return {
+        id_cc: document.getElementById('swPrjCC').value,
+        nominal: nom,
+        metode: document.getElementById('swPrjMet').value,
+        keterangan: document.getElementById('swPrjKet').value,
+        foto_base64
+      };
+    }
+  });
+  if (!form) return;
+
+  const r = await api(
+    { action: 'submitRealisasiProject', id_admin: SESSION.id_admin, id_project, ...form },
+    'Menyimpan Realisasi Project...',
+    'Mengompres foto & mencatat kas keluar.',
+    true
+  );
+  Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error');
+  if (r.ok) loadDashboard();
+}
+
+// 6. Modal Detail Project (Info + Dokumen + Galeri Realisasi + Tombol Generate Dokumen)
+function openDetailProject(id_project) {
+  const p = (DASH?.projectList || []).find(x => x.ID_Project === id_project);
+  if (!p) return;
+  const docs = String(p.Dokumen_Wajib || '').split(',').map(s => s.trim()).filter(Boolean);
+  const realList = (DASH?.trxHistory || []).filter(t => String(t.ID_Rumah_Ref || '').toUpperCase() === id_project.toUpperCase() && t.Tipe === 'KELUAR');
+  const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
+
+  const html = `
+    <div class="row g-2 mb-3 small">
+      <div class="col-6"><strong>ID Project:</strong><br/>${p.ID_Project}</div>
+      <div class="col-6"><strong>Scope / PIC:</strong><br/>${p.RT_Scope} • ${p.PIC || '-'}</div>
+      <div class="col-6"><strong>Jadwal:</strong><br/>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</div>
+      <div class="col-6"><strong>Anggaran:</strong><br/>Est: ${rp(p.Est_Anggaran_Rp)} • <strong class="text-success">Real: ${rp(p.Realisasi_Rp)}</strong></div>
+    </div>
+    <div class="p-3 bg-light rounded-3 mb-3 small"><strong>Detail / Latar Belakang:</strong><br/>${p.Keterangan || '-'}</div>
+    <div class="mb-3">
+      <strong class="small d-block mb-1">Dokumen Persetujuan Dibutuhkan:</strong>
+      ${docs.length ? docs.map(d => `<span class="badge bg-primary-subtle text-primary border rounded-pill me-1 mb-1">${DOC_LABELS_V177[d] || d}</span>`).join('') : '<span class="small text-muted">Tidak ada dokumen wajib dipilih.</span>'}
+    </div>
+    <div class="mb-3">
+      <strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>
+      ${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}
+    </div>
+    <div>
+      <strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>
+      ${realList.length ? realList.map(r => `
+        <div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold">${r.Keterangan || '-'}</div>
+            <div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div>
+          </div>
+          <div class="text-end">
+            <div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>
+            ${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}
+          </div>
+        </div>
+      `).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}
+    </div>
+  `;
+
+  const footer = `
+    <button class="btn btn-primary rounded-pill px-3" onclick="generateDokumenProject('${p.ID_Project}', 'PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal Sponsorship</button>
+    <button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDokumenProject('${p.ID_Project}', 'SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin</button>
+    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
+  `;
+  showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
+}
+
+// 7. Generator Proposal Sponsorship & Surat Izin (Siap Print / PDF)
+function generateDokumenProject(id_project, mode) {
+  const p = (DASH?.projectList || []).find(x => x.ID_Project === id_project);
+  if (!p) return;
+  const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
+  const kontakPIC = getSponsorContactsText();
+  const rek = REKENING_TUJUAN.DEFAULT || { bank: 'BCA', no_rek: '-', atas_nama: 'Kas RW 28' };
+
+  const rabRows = lkbList.length
+    ? lkbList.map((x, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${x.Nama_Barang}</td><td style="text-align:center;">${x.Qty_Rencana} ${x.Satuan}</td><td style="text-align:right;">${rp(x.Est_Harga_Satuan)}</td><td style="text-align:right;">${rp(x.Est_Total)}</td></tr>`).join('')
+    : `<tr><td colspan="4">Estimasi Anggaran Global Project</td><td style="text-align:right;">${rp(p.Est_Anggaran_Rp)}</td></tr>`;
+
+  const w = window.open('', '_blank', 'width=820,height=900');
+  if (!w) return Swal.fire('Info', 'Izinkan pop-up browser untuk membuka dokumen.', 'info');
+
+  const isProposal = mode === 'PROPOSAL';
+  w.document.write(`
+    <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${isProposal ? 'Proposal Sponsorship' : 'Surat Izin Project'} — ${p.Nama_Project}</title>
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 32px; line-height: 1.5; }
+      .page { max-width: 740px; margin: 0 auto; }
+      .kop { border-bottom: 3px double #0f172a; padding-bottom: 10px; margin-bottom: 20px; text-align: center; }
+      .kop h2 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
+      .kop p { margin: 2px 0 0; font-size: 12px; color: #475569; }
+      h3 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+      table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+      th, td { border: 1px solid #94a3b8; padding: 6px 8px; }
+      th { background: #f1f5f9; }
+      .ttd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: center; margin-top: 36px; font-size: 13px; }
+      .ttd-space { height: 64px; }
+      @media print { .no-print { display: none; } body { padding: 12px; } }
+    </style></head><body><div class="page">
+      <div class="kop">
+        <h2>PENGURUS RW 28 — GRAND KENCANA T1</h2>
+        <p>Purwosari, Kabupaten Pasuruan, Jawa Timur</p>
+      </div>
+      ${isProposal ? `
+        <div style="text-align:center;margin-bottom:18px;">
+          <h1 style="font-size:20px;margin:0;">PROPOSAL SPONSORSHIP & DUKUNGAN KEGIATAN</h1>
+          <div style="font-size:14px;font-weight:600;color:#0d9488;">${p.Nama_Project} (${p.RT_Scope})</div>
+        </div>
+        <h3>1. Latar Belakang & Detail Kegiatan</h3>
+        <p style="font-size:13px;white-space:pre-wrap;">${p.Keterangan || 'Kegiatan pembangunan / perawatan fasilitas lingkungan warga RW 28 Grand Kencana T1.'}</p>
+        <h3>2. Jadwal Pelaksanaan</h3>
+        <p style="font-size:13px;">Tanggal: <strong>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'}</strong> s/d <strong>${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</strong> • Penanggung Jawab (PIC): <strong>${p.PIC || '-'}</strong></p>
+        <h3>3. Rencana Anggaran Biaya (RAB)</h3>
+        <table><thead><tr><th>No</th><th>Uraian</th><th>Qty</th><th>Harga Satuan</th><th>Total</th></tr></thead><tbody>${rabRows}</tbody><tfoot><tr><th colspan="4" style="text-align:left;">Total Estimasi Anggaran</th><th style="text-align:right;">${rp(p.Est_Anggaran_Rp)}</th></tr></tfoot></table>
+        <h3>4. Rekening Dukungan / Sponsorship</h3>
+        <p style="font-size:13px;">Bank <strong>${rek.bank}</strong> • No. Rekening: <strong>${rek.no_rek}</strong> a.n. <strong>${rek.atas_nama}</strong></p>
+        <h3>5. Narahubung Resmi (RW, Sekretaris & Bendahara)</h3>
+        <ul style="font-size:13px;">${kontakPIC.map(k => `<li><strong>${k.nama}</strong> (${k.role}) — WhatsApp: ${k.wa}</li>`).join('')}</ul>
+      ` : `
+        <p style="font-size:13px;text-align:right;">Purwosari, ${fmtTgl(new Date())}</p>
+        <p style="font-size:13px;"><strong>Perihal:</strong> Permohonan Izin / Pemberitahuan Pelaksanaan Kegiatan<br/><strong>Kepada Yth:</strong> Pengurus Terkait (RT / RW / Kelurahan / Kecamatan)</p>
+        <p style="font-size:13px;">Dengan hormat, kami pengurus lingkungan RW 28 Grand Kencana T1 bermaksud melaksanakan kegiatan:</p>
+        <table><tbody>
+          <tr><td style="width:32%;"><strong>Nama Kegiatan</strong></td><td>${p.Nama_Project}</td></tr>
+          <tr><td><strong>Lokasi / Scope</strong></td><td>${p.RT_Scope} — Grand Kencana T1</td></tr>
+          <tr><td><strong>Pelaksanaan</strong></td><td>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</td></tr>
+          <tr><td><strong>Detail Kegiatan</strong></td><td>${p.Keterangan || '-'}</td></tr>
+          <tr><td><strong>PIC Kegiatan</strong></td><td>${p.PIC || '-'}</td></tr>
+        </tbody></table>
+        <p style="font-size:13px;">Demikian surat permohonan / pemberitahuan ini kami sampaikan. Atas perhatian dan dukungannya kami ucapkan terima kasih.</p>
+      `}
+      <div class="ttd">
+        <div>Mengetahui,<br/><strong>Ketua RW 28</strong><div class="ttd-space"></div>( ________________ )</div>
+        <div>Hormat kami,<br/><strong>Sekretaris</strong><div class="ttd-space"></div>( ________________ )</div>
+        <div>Pelaksana,<br/><strong>Bendahara / PIC</strong><div class="ttd-space"></div>( ${p.PIC || '________________'} )</div>
+      </div>
+      <div class="no-print" style="text-align:center;margin-top:24px;">
+        <button onclick="window.print()" style="padding:10px 24px;background:#0d6efd;color:#fff;border:none;border-radius:999px;font-weight:600;cursor:pointer;">Cetak / Simpan PDF</button>
+      </div>
+    </div></body></html>
+  `);
+  w.document.close();
+}
+
+// 8. Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v177 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  upgradeFormProjectUI();
+  if (_origRenderAdminDashboard_v177) _origRenderAdminDashboard_v177();
+};
