@@ -1,6 +1,6 @@
 /**
 - FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
-- Versi: v18.1 (Consolidated + Auto Load More + Patch Ringkasan Tarif di Atas, Tier HIPAM Bertingkat, Preferensi Admin & SuperAdmin)
+- Versi: v18.1 (Synced with Code.gs v16.8: Ringkasan Tarif di Atas, Tier HIPAM Bertingkat, Preferensi Admin & SuperAdmin User Management)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -1619,7 +1619,7 @@ async function promptTutupProject(id_project, nama, est, real) {
   Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error'); if (r.ok) loadDashboard();
 }
 
-// ==================== PENGATURAN ADMIN (v18.1 PATCHED) ====================
+// ==================== PENGATURAN ADMIN (v18.1 — SYNCED CODE.GS v16.8) ====================
 function ensurePengaturanListsUI() {
   const tab = document.getElementById('tabAPengaturan');
   if (!tab) return;
@@ -1673,7 +1673,7 @@ function ensurePengaturanListsUI() {
     tab.appendChild(div);
   }
 
-  // 4. Card Preferensi Admin (semua role admin)
+  // 4. Card Preferensi Admin (semua role admin — synced ke updateMyAdminProfile)
   if (!document.getElementById('boxPreferensiAdmin')) {
     const div = document.createElement('div');
     div.id = 'boxPreferensiAdmin';
@@ -1683,12 +1683,24 @@ function ensurePengaturanListsUI() {
       <div class="card-app-body">
         <form onsubmit="handleSavePreferensiAdmin(event)" class="row g-2">
           <div class="col-12 col-md-4">
-            <label class="form-label small fw-semibold mb-1">Nama Tampilan</label>
+            <label class="form-label small fw-semibold mb-1">Nama Lengkap</label>
             <input type="text" class="form-control form-control-sm" id="prefNama" value="${SESSION?.nama || ''}" required />
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-6 col-md-4">
+            <label class="form-label small fw-semibold mb-1">Alias / Panggilan</label>
+            <input type="text" class="form-control form-control-sm" id="prefAlias" placeholder="Contoh: Bendahara RW" />
+          </div>
+          <div class="col-6 col-md-4">
             <label class="form-label small fw-semibold mb-1">No. WA Kontak</label>
             <input type="text" class="form-control form-control-sm" id="prefWa" value="${SESSION?.no_hp || ''}" placeholder="62812..." />
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small fw-semibold mb-1">PIN Lama <span class="text-muted fw-normal">(isi jika ganti PIN)</span></label>
+            <input type="password" class="form-control form-control-sm" id="prefPinLama" placeholder="••••" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small fw-semibold mb-1">PIN Baru <span class="text-muted fw-normal">(min. 4 digit)</span></label>
+            <input type="password" class="form-control form-control-sm" id="prefPinBaru" placeholder="••••" />
           </div>
           <div class="col-12 col-md-4 d-flex align-items-end">
             <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-4 w-100">
@@ -1700,7 +1712,7 @@ function ensurePengaturanListsUI() {
     tab.appendChild(div);
   }
 
-  // 5. Panel SuperAdmin (khusus SUPERADMIN)
+  // 5. Panel SuperAdmin (khusus SUPERADMIN — synced ke getAdminUsers & toggleAdminUserStatus)
   const f = getAdminRoleFlags();
   let boxSuper = document.getElementById('boxSuperAdminPanel');
   if (f.isSuper && !boxSuper) {
@@ -1710,30 +1722,15 @@ function ensurePengaturanListsUI() {
     boxSuper.innerHTML = `
       <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span class="fw-bold text-danger"><i class="bi bi-shield-lock-fill me-2"></i>Panel SuperAdmin</span>
-        <span class="badge bg-danger rounded-pill">Restricted</span>
+        <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" onclick="loadAdminUsersList()">
+          <i class="bi bi-people me-1"></i>Muat Daftar User
+        </button>
       </div>
       <div class="card-app-body">
-        <div class="row g-2 mb-3 small">
-          <div class="col-6 col-md-4">
-            <div class="p-2 px-3 bg-light rounded-3 border">
-              <div class="text-muted">Versi Frontend</div>
-              <div class="fw-bold">v18.1</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-4">
-            <div class="p-2 px-3 bg-light rounded-3 border">
-              <div class="text-muted">Role Login</div>
-              <div class="fw-bold">${SESSION?.role || '-'}</div>
-            </div>
-          </div>
-          <div class="col-12 col-md-4">
-            <div class="p-2 px-3 bg-light rounded-3 border">
-              <div class="text-muted">Akses Admin URL</div>
-              <div class="fw-bold">${IS_ADMIN_URL ? 'Aktif' : 'Nonaktif'}</div>
-            </div>
-          </div>
+        <div id="listSuperAdminUsers" class="vstack gap-2 mb-3">
+          <div class="text-muted small">Klik "Muat Daftar User" untuk melihat & mengelola status akun admin.</div>
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2 pt-2 border-top">
           <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" onclick="loadDashboard()">
             <i class="bi bi-arrow-clockwise me-1"></i>Refresh Data Sistem
           </button>
@@ -1817,14 +1814,81 @@ function renderAdminPengaturanLists() {
 
 async function handleSavePreferensiAdmin(e) {
   e.preventDefault();
-  const nama = document.getElementById('prefNama')?.value.trim();
-  const no_hp = document.getElementById('prefWa')?.value.trim();
-  const res = await api({ action: 'updatePreferensiAdmin', id_admin: SESSION.id_admin, nama, no_hp }, 'Menyimpan Preferensi...', 'Memperbarui profil admin.', true);
+  const nama_lengkap = document.getElementById('prefNama')?.value.trim();
+  const alias = document.getElementById('prefAlias')?.value.trim();
+  const no_wa = document.getElementById('prefWa')?.value.trim();
+  const pin_lama = document.getElementById('prefPinLama')?.value.trim();
+  const pin_baru = document.getElementById('prefPinBaru')?.value.trim();
+
+  const payload = {
+    action: 'updateMyAdminProfile',
+    id_admin: SESSION.id_admin,
+    nama_lengkap,
+    alias,
+    no_wa
+  };
+  if (pin_baru) {
+    payload.pin_lama = pin_lama;
+    payload.pin_baru = pin_baru;
+  }
+
+  const res = await api(payload, 'Menyimpan Preferensi...', 'Memperbarui profil & keamanan admin.', true);
   if (res.ok) {
-    saveSession({ ...SESSION, nama: nama || SESSION.nama, no_hp: no_hp || '' });
+    saveSession({ ...SESSION, nama: nama_lengkap || SESSION.nama, no_hp: no_wa || '' });
     setText('badgeUserRole', `${SESSION.role} • ${SESSION.nama}`);
+    if (document.getElementById('prefPinLama')) document.getElementById('prefPinLama').value = '';
+    if (document.getElementById('prefPinBaru')) document.getElementById('prefPinBaru').value = '';
   }
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+}
+
+async function loadAdminUsersList() {
+  const wrap = document.getElementById('listSuperAdminUsers');
+  if (!wrap) return;
+  wrap.innerHTML = '<div class="text-muted small">Memuat daftar akun admin...</div>';
+  const res = await api({ action: 'getAdminUsers', id_admin: SESSION.id_admin }, '', '', false);
+  if (!res.ok) {
+    wrap.innerHTML = `<div class="text-danger small">${res.msg || 'Gagal memuat daftar user.'}</div>`;
+    return;
+  }
+  const rows = (res.list || []).map(u => {
+    const isAktif = u.status_aktif === 'AKTIF';
+    const isSelf = String(u.id_admin) === String(SESSION.id_admin);
+    return `
+      <div class="list-item-card py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <div class="fw-bold small">${u.nama} <span class="badge ${isAktif ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'} rounded-pill ms-1">${u.status_aktif}</span></div>
+          <div class="text-muted" style="font-size:12px;">@${u.username} • ${u.role} (${u.divisi})${u.rt_akses ? ' • ' + u.rt_akses : ''}</div>
+        </div>
+        ${isSelf
+          ? '<span class="badge bg-primary-subtle text-primary rounded-pill">Sedang dipakai</span>'
+          : `<button type="button" class="btn btn-sm ${isAktif ? 'btn-outline-danger' : 'btn-outline-success'} rounded-pill px-3" onclick="toggleAdminUser('${u.id_admin}', '${isAktif ? 'NONAKTIF' : 'AKTIF'}', '${String(u.nama || '').replace(/'/g, "\\'")}')">
+              ${isAktif ? 'Nonaktifkan' : 'Aktifkan'}
+            </button>`
+        }
+      </div>`;
+  }).join('');
+  wrap.innerHTML = rows || '<div class="text-muted small">Tidak ada data admin.</div>';
+}
+
+async function toggleAdminUser(target_id_admin, status_aktif, nama) {
+  const conf = await Swal.fire({
+    title: `${status_aktif === 'AKTIF' ? 'Aktifkan' : 'Nonaktifkan'} Akun?`,
+    text: `Ubah status akun ${nama} menjadi ${status_aktif}?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, ubah',
+    cancelButtonText: 'Batal'
+  });
+  if (!conf.isConfirmed) return;
+  const res = await api({
+    action: 'toggleAdminUserStatus',
+    id_admin: SESSION.id_admin,
+    target_id_admin,
+    status_aktif
+  }, 'Memperbarui Status...', 'Menyimpan perubahan akun admin.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) loadAdminUsersList();
 }
 
 async function nonaktifkanPengumuman(id, judul) {
@@ -2031,7 +2095,7 @@ async function handleUpdateTarifHipam(e) {
     id_admin: SESSION.id_admin,
     biaya_beban_rp: document.getElementById('thBeban').value,
     tarif_per_m3_rp: document.getElementById('thPerM3').value,
-    hipam_tiers: JSON.stringify(ADMIN_HIPAM_TIERS),
+    tiers: ADMIN_HIPAM_TIERS,
     berlaku_mulai: document.getElementById('thMulai').value,
     keterangan: document.getElementById('thKet').value
   }, 'Memperbarui Tarif HIPAM...', 'Menyimpan skema tier bertingkat.', true);
