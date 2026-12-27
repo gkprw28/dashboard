@@ -3440,6 +3440,7 @@ function openDetailProject(id_project) {
 }
 
 // 7. Generator Proposal Sponsorship & Surat Izin (Siap Print / PDF)
+// 7. Generator Proposal Sponsorship & Surat Izin (Anti Pop-up Blocker via Modal + Hidden Iframe Print)
 function generateDokumenProject(id_project, mode) {
   const p = (DASH?.projectList || []).find(x => x.ID_Project === id_project);
   if (!p) return;
@@ -3451,69 +3452,85 @@ function generateDokumenProject(id_project, mode) {
     ? lkbList.map((x, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${x.Nama_Barang}</td><td style="text-align:center;">${x.Qty_Rencana} ${x.Satuan}</td><td style="text-align:right;">${rp(x.Est_Harga_Satuan)}</td><td style="text-align:right;">${rp(x.Est_Total)}</td></tr>`).join('')
     : `<tr><td colspan="4">Estimasi Anggaran Global Project</td><td style="text-align:right;">${rp(p.Est_Anggaran_Rp)}</td></tr>`;
 
-  const w = window.open('', '_blank', 'width=820,height=900');
-  if (!w) return Swal.fire('Info', 'Izinkan pop-up browser untuk membuka dokumen.', 'info');
-
   const isProposal = mode === 'PROPOSAL';
-  w.document.write(`
-    <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${isProposal ? 'Proposal Sponsorship' : 'Surat Izin Project'} — ${p.Nama_Project}</title>
-    <style>
-      body { font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; padding: 32px; line-height: 1.5; }
-      .page { max-width: 740px; margin: 0 auto; }
-      .kop { border-bottom: 3px double #0f172a; padding-bottom: 10px; margin-bottom: 20px; text-align: center; }
-      .kop h2 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
-      .kop p { margin: 2px 0 0; font-size: 12px; color: #475569; }
-      h3 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
-      table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
-      th, td { border: 1px solid #94a3b8; padding: 6px 8px; }
-      th { background: #f1f5f9; }
-      .ttd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: center; margin-top: 36px; font-size: 13px; }
-      .ttd-space { height: 64px; }
-      @media print { .no-print { display: none; } body { padding: 12px; } }
-    </style></head><body><div class="page">
-      <div class="kop">
-        <h2>PENGURUS RW 28 — GRAND KENCANA T1</h2>
-        <p>Purwosari, Kabupaten Pasuruan, Jawa Timur</p>
+  const docTitle = `${isProposal ? 'Proposal Sponsorship' : 'Surat Izin Project'} — ${p.Nama_Project}`;
+
+  const docBody = `
+    <div class="kop" style="border-bottom:3px double #0f172a;padding-bottom:10px;margin-bottom:20px;text-align:center;">
+      <h2 style="margin:0;font-size:20px;letter-spacing:0.5px;">PENGURUS RW 28 — GRAND KENCANA T1</h2>
+      <p style="margin:2px 0 0;font-size:12px;color:#475569;">Purwosari, Kabupaten Pasuruan, Jawa Timur</p>
+    </div>
+    ${isProposal ? `
+      <div style="text-align:center;margin-bottom:18px;">
+        <h1 style="font-size:20px;margin:0;">PROPOSAL SPONSORSHIP & DUKUNGAN KEGIATAN</h1>
+        <div style="font-size:14px;font-weight:600;color:#0d9488;">${p.Nama_Project} (${p.RT_Scope})</div>
       </div>
-      ${isProposal ? `
-        <div style="text-align:center;margin-bottom:18px;">
-          <h1 style="font-size:20px;margin:0;">PROPOSAL SPONSORSHIP & DUKUNGAN KEGIATAN</h1>
-          <div style="font-size:14px;font-weight:600;color:#0d9488;">${p.Nama_Project} (${p.RT_Scope})</div>
-        </div>
-        <h3>1. Latar Belakang & Detail Kegiatan</h3>
-        <p style="font-size:13px;white-space:pre-wrap;">${p.Keterangan || 'Kegiatan pembangunan / perawatan fasilitas lingkungan warga RW 28 Grand Kencana T1.'}</p>
-        <h3>2. Jadwal Pelaksanaan</h3>
-        <p style="font-size:13px;">Tanggal: <strong>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'}</strong> s/d <strong>${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</strong> • Penanggung Jawab (PIC): <strong>${p.PIC || '-'}</strong></p>
-        <h3>3. Rencana Anggaran Biaya (RAB)</h3>
-        <table><thead><tr><th>No</th><th>Uraian</th><th>Qty</th><th>Harga Satuan</th><th>Total</th></tr></thead><tbody>${rabRows}</tbody><tfoot><tr><th colspan="4" style="text-align:left;">Total Estimasi Anggaran</th><th style="text-align:right;">${rp(p.Est_Anggaran_Rp)}</th></tr></tfoot></table>
-        <h3>4. Rekening Dukungan / Sponsorship</h3>
-        <p style="font-size:13px;">Bank <strong>${rek.bank}</strong> • No. Rekening: <strong>${rek.no_rek}</strong> a.n. <strong>${rek.atas_nama}</strong></p>
-        <h3>5. Narahubung Resmi (RW, Sekretaris & Bendahara)</h3>
-        <ul style="font-size:13px;">${kontakPIC.map(k => `<li><strong>${k.nama}</strong> (${k.role}) — WhatsApp: ${k.wa}</li>`).join('')}</ul>
-      ` : `
-        <p style="font-size:13px;text-align:right;">Purwosari, ${fmtTgl(new Date())}</p>
-        <p style="font-size:13px;"><strong>Perihal:</strong> Permohonan Izin / Pemberitahuan Pelaksanaan Kegiatan<br/><strong>Kepada Yth:</strong> Pengurus Terkait (RT / RW / Kelurahan / Kecamatan)</p>
-        <p style="font-size:13px;">Dengan hormat, kami pengurus lingkungan RW 28 Grand Kencana T1 bermaksud melaksanakan kegiatan:</p>
-        <table><tbody>
-          <tr><td style="width:32%;"><strong>Nama Kegiatan</strong></td><td>${p.Nama_Project}</td></tr>
-          <tr><td><strong>Lokasi / Scope</strong></td><td>${p.RT_Scope} — Grand Kencana T1</td></tr>
-          <tr><td><strong>Pelaksanaan</strong></td><td>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</td></tr>
-          <tr><td><strong>Detail Kegiatan</strong></td><td>${p.Keterangan || '-'}</td></tr>
-          <tr><td><strong>PIC Kegiatan</strong></td><td>${p.PIC || '-'}</td></tr>
-        </tbody></table>
-        <p style="font-size:13px;">Demikian surat permohonan / pemberitahuan ini kami sampaikan. Atas perhatian dan dukungannya kami ucapkan terima kasih.</p>
-      `}
-      <div class="ttd">
-        <div>Mengetahui,<br/><strong>Ketua RW 28</strong><div class="ttd-space"></div>( ________________ )</div>
-        <div>Hormat kami,<br/><strong>Sekretaris</strong><div class="ttd-space"></div>( ________________ )</div>
-        <div>Pelaksana,<br/><strong>Bendahara / PIC</strong><div class="ttd-space"></div>( ${p.PIC || '________________'} )</div>
-      </div>
-      <div class="no-print" style="text-align:center;margin-top:24px;">
-        <button onclick="window.print()" style="padding:10px 24px;background:#0d6efd;color:#fff;border:none;border-radius:999px;font-weight:600;cursor:pointer;">Cetak / Simpan PDF</button>
-      </div>
-    </div></body></html>
-  `);
-  w.document.close();
+      <h3 style="font-size:15px;margin:18px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;">1. Latar Belakang & Detail Kegiatan</h3>
+      <p style="font-size:13px;white-space:pre-wrap;">${p.Keterangan || 'Kegiatan pembangunan / perawatan fasilitas lingkungan warga RW 28 Grand Kencana T1.'}</p>
+      <h3 style="font-size:15px;margin:18px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;">2. Jadwal Pelaksanaan</h3>
+      <p style="font-size:13px;">Tanggal: <strong>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'}</strong> s/d <strong>${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</strong> • Penanggung Jawab (PIC): <strong>${p.PIC || '-'}</strong></p>
+      <h3 style="font-size:15px;margin:18px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;">3. Rencana Anggaran Biaya (RAB)</h3>
+      <table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;">
+        <thead><tr><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;">No</th><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;">Uraian</th><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;">Qty</th><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;">Harga Satuan</th><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;">Total</th></tr></thead>
+        <tbody>${rabRows}</tbody>
+        <tfoot><tr><th colspan="4" style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;text-align:left;">Total Estimasi Anggaran</th><th style="border:1px solid #94a3b8;padding:6px 8px;background:#f1f5f9;text-align:right;">${rp(p.Est_Anggaran_Rp)}</th></tr></tfoot>
+      </table>
+      <h3 style="font-size:15px;margin:18px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;">4. Rekening Dukungan / Sponsorship</h3>
+      <p style="font-size:13px;">Bank <strong>${rek.bank}</strong> • No. Rekening: <strong>${rek.no_rek}</strong> a.n. <strong>${rek.atas_nama}</strong></p>
+      <h3 style="font-size:15px;margin:18px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;">5. Narahubung Resmi (RW, Sekretaris & Bendahara)</h3>
+      <ul style="font-size:13px;">${kontakPIC.map(k => `<li><strong>${k.nama}</strong> (${k.role}) — WhatsApp: ${k.wa}</li>`).join('')}</ul>
+    ` : `
+      <p style="font-size:13px;text-align:right;">Purwosari, ${fmtTgl(new Date())}</p>
+      <p style="font-size:13px;"><strong>Perihal:</strong> Permohonan Izin / Pemberitahuan Pelaksanaan Kegiatan<br/><strong>Kepada Yth:</strong> Pengurus Terkait (RT / RW / Kelurahan / Kecamatan)</p>
+      <p style="font-size:13px;">Dengan hormat, kami pengurus lingkungan RW 28 Grand Kencana T1 bermaksud melaksanakan kegiatan:</p>
+      <table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;"><tbody>
+        <tr><td style="border:1px solid #94a3b8;padding:6px 8px;width:32%;"><strong>Nama Kegiatan</strong></td><td style="border:1px solid #94a3b8;padding:6px 8px;">${p.Nama_Project}</td></tr>
+        <tr><td style="border:1px solid #94a3b8;padding:6px 8px;"><strong>Lokasi / Scope</strong></td><td style="border:1px solid #94a3b8;padding:6px 8px;">${p.RT_Scope} — Grand Kencana T1</td></tr>
+        <tr><td style="border:1px solid #94a3b8;padding:6px 8px;"><strong>Pelaksanaan</strong></td><td style="border:1px solid #94a3b8;padding:6px 8px;">${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</td></tr>
+        <tr><td style="border:1px solid #94a3b8;padding:6px 8px;"><strong>Detail Kegiatan</strong></td><td style="border:1px solid #94a3b8;padding:6px 8px;">${p.Keterangan || '-'}</td></tr>
+        <tr><td style="border:1px solid #94a3b8;padding:6px 8px;"><strong>PIC Kegiatan</strong></td><td style="border:1px solid #94a3b8;padding:6px 8px;">${p.PIC || '-'}</td></tr>
+      </tbody></table>
+      <p style="font-size:13px;">Demikian surat permohonan / pemberitahuan ini kami sampaikan. Atas perhatian dan dukungannya kami ucapkan terima kasih.</p>
+    `}
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center;margin-top:36px;font-size:13px;">
+      <div>Mengetahui,<br/><strong>Ketua RW 28</strong><div style="height:64px;"></div>( ________________ )</div>
+      <div>Hormat kami,<br/><strong>Sekretaris</strong><div style="height:64px;"></div>( ________________ )</div>
+      <div>Pelaksana,<br/><strong>Bendahara / PIC</strong><div style="height:64px;"></div>( ${p.PIC || '________________'} )</div>
+    </div>
+  `;
+
+  window._lastGeneratedDocHtml = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>${docTitle}</title><style>body{font-family:'Segoe UI',Arial,sans-serif;color:#1e293b;padding:28px;line-height:1.5;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #94a3b8;padding:6px 8px;}th{background:#f1f5f9;}@media print{body{padding:10px;}}</style></head><body>${docBody}</body></html>`;
+
+  const footer = `
+    <button class="btn btn-primary rounded-pill px-4" onclick="printLastGeneratedDoc()"><i class="bi bi-printer me-1"></i>Cetak / Simpan PDF</button>
+    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
+  `;
+  showModalPreview(`<i class="bi bi-file-earmark-text me-2"></i>${docTitle}`, `<div class="p-3 bg-white border rounded-3">${docBody}</div>`, footer);
+}
+
+function printLastGeneratedDoc() {
+  const html = window._lastGeneratedDocHtml || '';
+  if (!html) return;
+  let iframe = document.getElementById('hiddenPrintFrame');
+  if (iframe) iframe.remove();
+  iframe = document.createElement('iframe');
+  iframe.id = 'hiddenPrintFrame';
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+  }, 250);
 }
 
 // 8. Hook ke renderAdminDashboard
