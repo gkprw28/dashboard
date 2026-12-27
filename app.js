@@ -2859,3 +2859,144 @@ renderAdminDashboard = function() {
   ensureVerifHistoryCard();
   renderVerifHistoryList();
 };
+// =========================================================================
+// PATCH v17.5 — FORM PEMASUKAN KAS & SALDO AWAL (MIGRASI SUPERADMIN ONLY)
+// =========================================================================
+
+function ensureKasMasukCard() {
+  const tab = document.getElementById('tabAKas');
+  const listKas = document.getElementById('listTrxHistory');
+  const histCard = listKas ? listKas.closest('.card-app') : null;
+  if (!tab || document.getElementById('boxKasMasuk')) return;
+
+  const div = document.createElement('div');
+  div.id = 'boxKasMasuk';
+  div.className = 'card-app';
+  div.innerHTML = `
+    <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-bold"><i class="bi bi-arrow-down-circle-fill text-success me-2"></i>Catat Pemasukan Kas / Saldo Awal</span>
+      <span class="badge bg-success-subtle text-success rounded-pill" id="badgeKasMasukHint">Non-Iuran</span>
+    </div>
+    <div class="card-app-body">
+      <form onsubmit="handleKasMasuk(event)" class="row g-3">
+        <div class="col-6 col-md-2">
+          <label class="form-label small fw-semibold mb-1">Tipe</label>
+          <select class="form-select" id="inTipe">
+            <option value="MASUK">Pemasukan Lain</option>
+            <option value="SALDO_AWAL">Saldo Awal (Migrasi)</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small fw-semibold mb-1">Cost Center</label>
+          <select class="form-select" id="inCC" required></select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small fw-semibold mb-1">Lingkup</label>
+          <select class="form-select" id="inRT">
+            <option value="RW 28">RW 28</option>
+            <option value="RT 20">RT 20</option>
+            <option value="RT 21">RT 21</option>
+            <option value="RT 22">RT 22</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small fw-semibold mb-1">Metode</label>
+          <select class="form-select" id="inMetode">
+            <option value="TRANSFER">TRANSFER</option>
+            <option value="CASH">CASH</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small fw-semibold mb-1">Nominal (Rp)</label>
+          <input type="number" class="form-control" id="inNominal" min="1" placeholder="Nominal" required />
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label small fw-semibold mb-1">Keterangan</label>
+          <input type="text" class="form-control" id="inKet" placeholder="Contoh: Saldo awal buku kas per Des 2026 / Bunga bank" required />
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label small fw-semibold mb-1">Bukti / Foto Buku Kas (Opsional)</label>
+          <input type="file" class="form-control" id="inFoto" accept="image/*" />
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-success rounded-pill px-4">
+            <i class="bi bi-plus-circle me-1"></i>Simpan Pemasukan
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  if (histCard) tab.insertBefore(div, histCard);
+  else tab.appendChild(div);
+}
+
+function syncKasMasukRBAC() {
+  const f = getAdminRoleFlags();
+
+  // Kunci opsi SALDO_AWAL hanya untuk SUPERADMIN
+  const inTipe = document.getElementById('inTipe');
+  if (inTipe) {
+    Array.from(inTipe.options).forEach(opt => {
+      if (opt.value === 'SALDO_AWAL') {
+        opt.hidden = !f.isSuper;
+        opt.disabled = !f.isSuper;
+      }
+    });
+    if (!f.isSuper && inTipe.value === 'SALDO_AWAL') {
+      inTipe.value = 'MASUK';
+    }
+  }
+
+  const hint = document.getElementById('badgeKasMasukHint');
+  if (hint) {
+    hint.textContent = f.isSuper ? 'Superadmin: Bisa Saldo Awal Migrasi' : (f.isHipam ? 'Khusus CC-HIPAM' : 'Non-Iuran');
+  }
+
+  // Isi dropdown Cost Center sesuai role
+  const inCC = document.getElementById('inCC');
+  const ccList = DASH?.saldoCC || [];
+  if (inCC && ccList.length) {
+    const filteredCC = ccList.filter(c => {
+      const isHipamCC = String(c.id_cc || '').toUpperCase() === 'CC-HIPAM';
+      if (f.isSuper) return true;
+      return f.isHipam ? isHipamCC : !isHipamCC;
+    });
+    inCC.innerHTML = filteredCC.map(c => `<option value="${c.id_cc}">${c.id_cc} - ${c.nama}</option>`).join('');
+  }
+}
+
+async function handleKasMasuk(e) {
+  e.preventDefault();
+  const tipe = document.getElementById('inTipe').value;
+  const res = await api(
+    {
+      action: 'submitKasMasuk',
+      id_admin: SESSION.id_admin,
+      tipe,
+      id_cc: document.getElementById('inCC').value,
+      rt: document.getElementById('inRT').value,
+      metode: document.getElementById('inMetode').value,
+      nominal: document.getElementById('inNominal').value,
+      keterangan: document.getElementById('inKet').value,
+      foto_base64: await fileToBase64(document.getElementById('inFoto').files[0])
+    },
+    tipe === 'SALDO_AWAL' ? 'Menyimpan Saldo Awal...' : 'Menyimpan Pemasukan...',
+    'Mencatat ke pembukuan kas & audit log.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    e.target.reset();
+    syncKasMasukRBAC();
+    loadDashboard();
+  }
+}
+
+// Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v175 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v175) _origRenderAdminDashboard_v175();
+  ensureKasMasukCard();
+  syncKasMasukRBAC();
+};
