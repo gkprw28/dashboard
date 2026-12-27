@@ -2719,3 +2719,143 @@ renderAdminDashboard = function() {
   applyHipamRoleLockUI();
   if (typeof syncNominalTunai === 'function') syncNominalTunai();
 };
+// =========================================================================
+// PATCH v17.4 — RIWAYAT VERIFIKASI BAYAR & ALASAN REJECT DI PREVIEW TRX
+// =========================================================================
+
+// 1. Helper ekstrak alasan [REJECTED ...], [VOID ...], [DIBATALKAN ...] dari Keterangan
+function extractTrxReason(t) {
+  const ket = String(t?.Keterangan || '');
+  const st = String(t?.Status_Verif || '').toUpperCase();
+  const m = ket.match(/\[(REJECTED|VOID|DIBATALKAN)[^\]]*\]/i);
+  if (m) return m[0].replace(/^\[|\]$/g, '');
+  if (st === 'REJECTED') return 'Ditolak oleh pengurus (tidak ada catatan alasan).';
+  if (st === 'VOID') return 'Transaksi di-VOID oleh pengurus.';
+  if (st === 'DIBATALKAN') return 'Dibatalkan oleh warga.';
+  return '';
+}
+
+// 2. Sisipkan card Riwayat Hasil Verifikasi di bawah Antrean Verifikasi Bayar
+function ensureVerifHistoryCard() {
+  const tab = document.getElementById('tabAApproval');
+  if (!tab || document.getElementById('boxVerifHistory')) return;
+
+  const div = document.createElement('div');
+  div.id = 'boxVerifHistory';
+  div.className = 'card-app';
+  div.innerHTML = `
+    <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span class="fw-bold"><i class="bi bi-clock-history me-2 text-secondary"></i>Riwayat Hasil Verifikasi</span>
+      <select id="fVerifHistStatus" class="form-select form-select-sm" style="max-width:170px;" onchange="renderVerifHistoryList()">
+        <option value="ALL">Semua Status</option>
+        <option value="APPROVED">APPROVED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="VOID">VOID</option>
+        <option value="DIBATALKAN">DIBATALKAN</option>
+      </select>
+    </div>
+    <div class="card-app-body" id="listVerifHistory"></div>
+  `;
+  tab.appendChild(div);
+}
+
+function renderVerifHistoryList() {
+  const stF = document.getElementById('fVerifHistStatus')?.value || 'ALL';
+  const raw = (DASH?.verifHistory && DASH.verifHistory.length) ? DASH.verifHistory : (DASH?.trxHistory || []);
+  const list = raw.filter(t => stF === 'ALL' || String(t.Status_Verif || '').toUpperCase() === stF);
+
+  setHtml('listVerifHistory', list.length ? list.map(t => {
+    const st = String(t.Status_Verif || '').toUpperCase();
+    const badgeCls = st === 'APPROVED' ? 'success' : (st === 'REJECTED' ? 'danger' : 'secondary');
+    const alasan = ['REJECTED', 'VOID', 'DIBATALKAN'].includes(st) ? extractTrxReason(t) : '';
+    return `<div class="list-item-card py-2 px-3 mb-2">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+          <div class="fw-bold small">${t.ID_Rumah_Ref || '-'} (${t.RT || '-'}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref || '-'}</span> <span class="badge bg-${badgeCls} rounded-pill ms-1">${st}</span></div>
+          <div class="text-muted" style="font-size:12px;">${t.ID_Transaksi} • ${fmtTgl(t.Tanggal)} • ${t.Metode || '-'}</div>
+          ${alasan ? `<div class="small text-${st === 'REJECTED' ? 'danger' : 'secondary'} mt-1"><i class="bi bi-info-circle me-1"></i>${alasan}</div>` : ''}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="fw-bold small">${rp(t.Nominal_Rp)}</span>
+          <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye me-1"></i>Preview</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada riwayat verifikasi untuk filter ini.</div>');
+}
+
+// 3. Override openPreviewTrx agar selalu cari di verifHistory & tampilkan kotak alasan
+openPreviewTrx = function(id, isAdmin) {
+  const pool = [
+    ...(DASH?.pendingTrx || []),
+    ...(DASH?.verifHistory || []),
+    ...(DASH?.trxHistory || []),
+    ...(DASH?.myTrx || [])
+  ];
+  const t = pool.find(x => x.ID_Transaksi === id);
+  if (!t) return;
+
+  const st = String(t.Status_Verif || '').toUpperCase();
+  const badgeCls = st === 'APPROVED' ? 'success' : (st === 'PENDING' ? 'warning text-dark' : (st === 'REJECTED' ? 'danger' : 'secondary'));
+  const isStopped = ['REJECTED', 'VOID', 'DIBATALKAN'].includes(st);
+  const alasan = isStopped ? extractTrxReason(t) : '';
+  const alertCls = st === 'REJECTED' ? 'alert-danger border-danger-subtle' : 'alert-secondary border-secondary-subtle';
+
+  const html = `
+    ${alasan ? `
+      <div class="alert ${alertCls} border rounded-3 py-2 px-3 mb-3 small d-flex align-items-start gap-2">
+        <i class="bi ${st === 'REJECTED' ? 'bi-exclamation-octagon-fill text-danger' : 'bi-x-circle-fill text-secondary'} fs-6 mt-1"></i>
+        <div>
+          <div class="fw-bold">${st === 'REJECTED' ? 'Alasan Penolakan' : 'Status Pembatalan / Void'}</div>
+          <div>${alasan}</div>
+        </div>
+      </div>
+    ` : ''}
+    <div class="row g-2 mb-3">
+      <div class="col-6"><strong>ID Transaksi:</strong><br/>${t.ID_Transaksi}</div>
+      <div class="col-6"><strong>Status:</strong><br/><span class="badge bg-${badgeCls}">${st}</span></div>
+      <div class="col-6"><strong>Blok / RT:</strong><br/>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</div>
+      <div class="col-6"><strong>Jenis / Metode:</strong><br/>${t.Mode_Ref} • ${t.Metode}</div>
+      <div class="col-6"><strong>Tanggal:</strong><br/>${fmtTgl(t.Tanggal)}</div>
+      <div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div>
+    </div>
+    <div class="p-3 bg-light rounded-3 mb-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div>
+    ${renderEmbedBlock(t.Link_Bukti, 'Buka Bukti di Tab Baru', 'btn-primary')}
+  `;
+
+  let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
+  if (st === 'APPROVED') {
+    footer = `<button class="btn btn-success rounded-pill px-3" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Cetak Kwitansi</button>` + footer;
+  }
+  if (isAdmin && st === 'PENDING') {
+    footer = `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button>` + footer;
+  }
+  showModalPreview('<i class="bi bi-receipt me-2"></i>Preview Transaksi', html, footer);
+};
+
+// 4. Sinkronkan badge notif tab Verifikasi Bayar
+updateAdminBadges = function() {
+  if (!DASH || !SESSION || SESSION.role === 'Warga') return;
+  const f = getAdminRoleFlags();
+  const approvalCount = (DASH.pendingTrx || []).length;
+  setTabBadge('navAApproval', approvalCount, 'bg-danger');
+
+  const tiketList = DASH.tiketList || [];
+  const needReviewTiket = tiketList.filter(k => {
+    const st = String(k.Status || '').toUpperCase();
+    const jn = String(k.Jenis || '').toUpperCase();
+    if (f.isSuper || f.isSek) return st === 'BARU' || st === 'PENDING_SEKRETARIS';
+    if (f.isRT || f.isBend) return st === 'BARU' && jn !== 'UPDATE_DATA';
+    return false;
+  }).length;
+  setTabBadge('navATiket', needReviewTiket, 'bg-warning text-dark');
+  setText('aKpiPending', approvalCount);
+};
+
+// 5. Hook ke renderAdminDashboard
+const _origRenderAdminDashboard_v174 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v174) _origRenderAdminDashboard_v174();
+  ensureVerifHistoryCard();
+  renderVerifHistoryList();
+};
