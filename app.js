@@ -3578,3 +3578,226 @@ showModalPreview = function(title, bodyHtml, footerHtml) {
     _origShowModalPreview_fixBackdrop(title, bodyHtml, footerHtml);
   }
 };
+// =========================================================================
+// PATCH v17.8 — TOGGLE SPONSORSHIP, 2-LEVEL APPROVAL (RT/RW) & GENERATE DRIVE
+// =========================================================================
+
+// 1. Upgrade Form Project + Toggle Paket Sponsorship
+function upgradeFormProjectSponsorUI() {
+  const form = document.querySelector('#tabAProject form[onsubmit="handleSubmitProject(event)"]');
+  if (!form || form.dataset.upgradedV178) return;
+  form.dataset.upgradedV178 = '1';
+
+  const submitBtnCol = form.querySelector('button[type="submit"]')?.closest('.col-12');
+  const sponsorBox = document.createElement('div');
+  sponsorBox.className = 'col-12';
+  sponsorBox.innerHTML = `
+    <div class="p-3 bg-light rounded-3 border">
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" id="prSponsorToggle" onchange="toggleSponsorConfigBox()" />
+        <label class="form-check-label fw-semibold text-primary" for="prSponsorToggle">
+          Aktifkan Proposal Sponsorship & Paket Dukungan
+        </label>
+      </div>
+      <div id="prSponsorConfigWrap" class="mt-3 d-none">
+        <div class="small text-muted mb-2">Atur maksimal 4 paket sponsorship (kosongkan jika tidak dipakai):</div>
+        <div class="row g-2">
+          ${[1, 2, 3, 4].map(i => `
+            <div class="col-12 col-md-3">
+              <input type="text" class="form-control form-control-sm" id="pkt${i}Nama" placeholder="Nama Paket ${i}" value="${i === 1 ? 'Platinum' : i === 2 ? 'Gold' : i === 3 ? 'Silver' : 'Donatur Bebas'}" />
+            </div>
+            <div class="col-12 col-md-3">
+              <input type="text" class="form-control form-control-sm" id="pkt${i}Nom" placeholder="Nominal / Bentuk" value="${i === 1 ? '≥ Rp 2.500.000' : i === 2 ? 'Rp 1.000.000 – 2.499.000' : i === 3 ? 'Rp 500.000 – 999.000' : 'Sukarela / In-Kind'}" />
+            </div>
+            <div class="col-12 col-md-6">
+              <input type="text" class="form-control form-control-sm" id="pkt${i}Ben" placeholder="Benefit & Publikasi" value="${i === 1 ? 'Logo utama di spanduk, publikasi grup & Portal Warga RW 28' : i === 2 ? 'Logo sedang di spanduk & publikasi Portal Warga RW 28' : i === 3 ? 'Pencantuman nama/logo di banner acara' : 'Ucapan terima kasih di LPJ & Portal Warga'}" />
+            </div>
+          `).join('')}
+          <div class="col-12 mt-2">
+            <input type="text" class="form-control form-control-sm" id="pktCatatan" placeholder="Catatan tambahan sponsorship (opsional)" />
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  if (submitBtnCol) form.insertBefore(sponsorBox, submitBtnCol);
+  else form.appendChild(sponsorBox);
+}
+
+function toggleSponsorConfigBox() {
+  const on = document.getElementById('prSponsorToggle')?.checked;
+  const wrap = document.getElementById('prSponsorConfigWrap');
+  if (wrap) wrap.classList.toggle('d-none', !on);
+}
+
+// 2. Override handleSubmitProject untuk menyimpan Sponsor_Config JSON
+handleSubmitProject = async function(e) {
+  e.preventDefault();
+  const docs = Array.from(document.querySelectorAll('.pr-doc-chk:checked')).map(c => c.value);
+  const spOn = Boolean(document.getElementById('prSponsorToggle')?.checked);
+  if (spOn && !docs.includes('PROPOSAL_SPONSOR')) docs.push('PROPOSAL_SPONSOR');
+
+  const packages = [];
+  if (spOn) {
+    for (let i = 1; i <= 4; i++) {
+      const nama = (document.getElementById(`pkt${i}Nama`)?.value || '').trim();
+      const nominal = (document.getElementById(`pkt${i}Nom`)?.value || '').trim();
+      const benefit = (document.getElementById(`pkt${i}Ben`)?.value || '').trim();
+      if (nama) packages.push({ nama, nominal, benefit });
+    }
+  }
+  const sponsorConfig = JSON.stringify({
+    enabled: spOn,
+    packages,
+    catatan: (document.getElementById('pktCatatan')?.value || '').trim()
+  });
+
+  const res = await api(
+    {
+      action: 'submitProject',
+      id_admin: SESSION.id_admin,
+      nama: document.getElementById('prNama').value,
+      rt_scope: document.getElementById('prScope').value,
+      est_anggaran: document.getElementById('prEst').value,
+      pic: document.getElementById('prPic').value,
+      tgl_mulai: document.getElementById('prMulai')?.value || '',
+      tgl_selesai: document.getElementById('prSelesai')?.value || '',
+      keterangan: document.getElementById('prKet')?.value || '',
+      dokumen_wajib: docs.join(','),
+      sponsor_config: sponsorConfig
+    },
+    'Menyimpan Project...',
+    'Menyimpan detail, dokumen wajib & konfigurasi sponsorship.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    e.target.reset();
+    toggleSponsorConfigBox();
+    loadDashboard();
+  }
+};
+
+// 3. Approval 2 Tingkat (RT -> RW)
+async function handleApproveProject(id_project, stage, decision) {
+  const conf = await Swal.fire({
+    title: `${decision === 'APPROVED' ? 'Setujui' : 'Tolak'} Project (${stage})?`,
+    text: `Project ${id_project} akan di-${decision} pada tahap ${stage}.`,
+    icon: decision === 'APPROVED' ? 'question' : 'warning',
+    showCancelButton: true,
+    confirmButtonText: decision === 'APPROVED' ? 'Ya, Setujui' : 'Ya, Tolak',
+    confirmButtonColor: decision === 'APPROVED' ? '#198754' : '#dc3545'
+  });
+  if (!conf.isConfirmed) return;
+
+  const res = await api(
+    { action: 'approveProject', id_admin: SESSION.id_admin, id_project, stage, decision },
+    `Memproses Approval ${stage}...`,
+    'Menyimpan status persetujuan ke database.',
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) loadDashboard();
+}
+
+// 4. Override renderProjects dengan badge 2-level approval & tombol Approve RT/RW
+renderProjects = function() {
+  const list = DASH.projectList || [];
+  const f = getAdminRoleFlags();
+  const canEdit = f.isSuper || f.isBend || f.isRT;
+
+  setHtml('listProjects', list.length ? list.map(p => {
+    const st = String(p.Status || 'AKTIF').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    const isDone = st === 'SELESAI';
+    const est = Number(p.Est_Anggaran_Rp || 0);
+    const real = Number(p.Realisasi_Rp || 0);
+    const pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
+
+    const badgeSt = `<span class="badge ${getStatusBadgeClass(st)} rounded-pill ms-1">${st}</span>`;
+    let approvalBtns = '';
+    if (st === 'PENDING_RT' && (f.isRT || f.isSuper)) {
+      approvalBtns = `
+        <button class="btn btn-sm btn-success rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RT','APPROVED')"><i class="bi bi-check2 me-1"></i>Approve RT</button>
+        <button class="btn btn-sm btn-outline-danger rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RT','REJECTED')">Tolak</button>`;
+    } else if (st === 'PENDING_RW' && (f.isRW || f.isSuper)) {
+      approvalBtns = `
+        <button class="btn btn-sm btn-success rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RW','APPROVED')"><i class="bi bi-check2-all me-1"></i>Approve RW</button>
+        <button class="btn btn-sm btn-outline-danger rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RW','REJECTED')">Tolak</button>`;
+    }
+
+    return `<div class="list-item-card">
+      <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
+        <div class="flex-grow-1">
+          <div class="fw-bold">${p.Nama_Project} (${p.RT_Scope}) ${badgeSt}</div>
+          <div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC || '-'} ${p.Tgl_Mulai ? `• ${fmtTgl(p.Tgl_Mulai)}` : ''}</div>
+          ${p.Keterangan ? `<div class="small text-muted mt-1">${p.Keterangan}</div>` : ''}
+          <div class="progress mt-2" style="height:6px;max-width:340px;border-radius:99px;">
+            <div class="progress-bar bg-${pct >= 100 ? 'success' : 'primary'}" style="width:${pct}%"></div>
+          </div>
+          <div class="small text-muted mt-1">Realisasi: <strong>${rp(real)}</strong> / ${rp(est)} (${pct}%)</div>
+        </div>
+        <div class="d-flex flex-column align-items-start align-items-md-end justify-content-between gap-2">
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openDetailProject('${p.ID_Project}')"><i class="bi bi-eye me-1"></i>Detail</button>
+            ${approvalBtns}
+            ${(!isClosed && !isDone && st === 'AKTIF' && canEdit) ? `<button class="btn btn-sm btn-success rounded-pill" onclick="promptRealisasiProject('${p.ID_Project}', '${String(p.Nama_Project).replace(/'/g, "\\'")}')"><i class="bi bi-camera me-1"></i>+ Realisasi</button>` : ''}
+            ${(!isClosed && !isDone && st === 'AKTIF' && canEdit) ? `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptTutupProject('${p.ID_Project}', '${String(p.Nama_Project).replace(/'/g, "\\'")}', ${est}, ${real})"><i class="bi bi-check2-circle me-1"></i>Selesai</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada project.</div>');
+};
+
+// 5. Generate Dokumen ke Google Drive langsung (Template A & Template B)
+async function generateDocProjectToDrive(id_project, mode) {
+  const rek = REKENING_TUJUAN.DEFAULT || { bank: 'BCA', no_rek: '-', atas_nama: 'Kas RW 28 Grand Kencana' };
+  const res = await api(
+    {
+      action: 'generateDocProjectDrive',
+      id_admin: SESSION.id_admin,
+      id_project,
+      mode,
+      bank: rek.bank,
+      no_rek: rek.no_rek,
+      atas_nama: rek.atas_nama
+    },
+    'Membuat Google Docs di Drive...',
+    'Mengisi template, RAB dinamis, TTD & stempel resmi.',
+    true
+  );
+  if (res.ok && res.url) {
+    Swal.fire({
+      icon: 'success',
+      title: 'Dokumen Berhasil Dibuat!',
+      html: `<div class="small mb-2">${res.msg}</div><a href="${res.url}" target="_blank" rel="noopener" class="btn btn-primary rounded-pill px-4"><i class="bi bi-google me-1"></i>Buka di Google Docs</a>`,
+      showConfirmButton: false,
+      showCloseButton: true
+    });
+  } else {
+    Swal.fire('Gagal', res.msg || 'Gagal membuat dokumen.', 'error');
+  }
+}
+
+// 6. Sambungkan tombol di openDetailProject ke Google Drive generator
+const _origOpenDetailProject_v178 = typeof openDetailProject === 'function' ? openDetailProject : null;
+openDetailProject = function(id_project) {
+  if (_origOpenDetailProject_v178) _origOpenDetailProject_v178(id_project);
+  const modalEl = document.getElementById('modalPreview') || document.querySelector('.modal');
+  const fEl = modalEl ? modalEl.querySelector('.modal-footer') : null;
+  if (fEl) {
+    fEl.innerHTML = `
+      <button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}', 'PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button>
+      <button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}', 'SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button>
+      <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
+    `;
+  }
+};
+
+// 7. Hook renderAdminDashboard
+const _origRenderAdminDashboard_v178 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  if (_origRenderAdminDashboard_v178) _origRenderAdminDashboard_v178();
+  upgradeFormProjectSponsorUI();
+};
