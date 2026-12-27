@@ -2095,3 +2095,221 @@ renderWargaDashboard = function() {
   if (_origRenderWargaDashboard_v166) _origRenderWargaDashboard_v166();
   renderKalkulatorHipamWarga();
 };
+// =========================================================================
+// PATCH v16.9 — PRIORITAS 2: FILTER, PENCARIAN & FOLLOW-UP WA ADMIN
+// =========================================================================
+
+function ensureAdminFilters() {
+  // 1. Filter Riwayat Kas (#listTrxHistory)
+  const listKas = document.getElementById('listTrxHistory');
+  if (listKas && !document.getElementById('wrapFilterAKas')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterAKas';
+    f.className = 'row g-2 mb-3';
+    f.innerHTML = `
+      <div class="col-6 col-md-2">
+        <select id="fAKasTipe" class="form-select form-select-sm" onchange="renderAdminTrxHistory()">
+          <option value="ALL">Semua Tipe</option>
+          <option value="MASUK">Kas Masuk</option>
+          <option value="KELUAR">Kas Keluar</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <select id="fAKasCC" class="form-select form-select-sm" onchange="renderAdminTrxHistory()">
+          <option value="ALL">Semua Cost Center</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <select id="fAKasMetode" class="form-select form-select-sm" onchange="renderAdminTrxHistory()">
+          <option value="ALL">Semua Metode</option>
+          <option value="CASH">CASH</option>
+          <option value="TRANSFER">TRANSFER</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-5">
+        <input type="text" id="fAKasCari" class="form-control form-control-sm" placeholder="Cari blok, ID transaksi, atau keterangan..." oninput="renderAdminTrxHistory()" />
+      </div>
+    `;
+    listKas.parentNode.insertBefore(f, listKas);
+  }
+  const selCC = document.getElementById('fAKasCC');
+  if (selCC && DASH?.saldoCC) {
+    const curVal = selCC.value || 'ALL';
+    selCC.innerHTML = '<option value="ALL">Semua Cost Center</option>' +
+      DASH.saldoCC.map(c => `<option value="${c.id_cc}">${c.id_cc} - ${c.nama}</option>`).join('');
+    selCC.value = curVal;
+  }
+
+  // 2. Filter Riwayat Meteran HIPAM (#listAMeter)
+  const listMtr = document.getElementById('listAMeter');
+  if (listMtr && !document.getElementById('wrapFilterAMeter')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterAMeter';
+    f.className = 'row g-2 mb-3';
+    f.innerHTML = `
+      <div class="col-12 col-sm-4">
+        <select id="fAMeterStatus" class="form-select form-select-sm" onchange="renderAdminMeter()">
+          <option value="ALL">Semua Status Bayar</option>
+          <option value="LUNAS">LUNAS</option>
+          <option value="BELUM">BELUM LUNAS</option>
+        </select>
+      </div>
+      <div class="col-12 col-sm-8">
+        <input type="text" id="fAMeterCari" class="form-control form-control-sm" placeholder="Cari blok (A-01) atau periode (202612)..." oninput="renderAdminMeter()" />
+      </div>
+    `;
+    listMtr.parentNode.insertBefore(f, listMtr);
+  }
+
+  // 3. Filter Jenis & Pencarian Tiket (#listATiket)
+  const listTkt = document.getElementById('listATiket');
+  if (listTkt && !document.getElementById('wrapFilterATiket')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterATiket';
+    f.className = 'row g-2 mb-3';
+    f.innerHTML = `
+      <div class="col-12 col-sm-4">
+        <select id="fATiketJenis" class="form-select form-select-sm" onchange="renderAdminTiket()">
+          <option value="ALL">Semua Jenis Pengajuan</option>
+          <option value="LAPORAN">Laporan Lingkungan</option>
+          <option value="SURAT">Surat Pengantar</option>
+          <option value="LAPOR_TAMU">Lapor Tamu / Tukang</option>
+          <option value="UPDATE_DATA">Edit Data Warga</option>
+        </select>
+      </div>
+      <div class="col-12 col-sm-8">
+        <input type="text" id="fATiketCari" class="form-control form-control-sm" placeholder="Cari blok, judul keperluan, atau ID tiket..." oninput="renderAdminTiket()" />
+      </div>
+    `;
+    listTkt.parentNode.insertBefore(f, listTkt);
+  }
+
+  // 4. Filter Rekap Iuran Warga (#tblRekapWarga)
+  const tblRekap = document.getElementById('tblRekapWarga');
+  const tableWrap = tblRekap ? tblRekap.closest('.table-responsive') : null;
+  if (tableWrap && !document.getElementById('wrapFilterARekap')) {
+    const f = document.createElement('div');
+    f.id = 'wrapFilterARekap';
+    f.className = 'row g-2 mb-3';
+    f.innerHTML = `
+      <div class="col-6 col-md-3">
+        <select id="fARekapRT" class="form-select form-select-sm" onchange="renderRekapWarga()">
+          <option value="ALL">Semua RT</option>
+          <option value="RT 20">RT 20</option>
+          <option value="RT 21">RT 21</option>
+          <option value="RT 22">RT 22</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <select id="fARekapStatus" class="form-select form-select-sm" onchange="renderRekapWarga()">
+          <option value="ALL">Semua Status</option>
+          <option value="BELUM">BELUM LUNAS</option>
+          <option value="LUNAS">LUNAS</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-6">
+        <input type="text" id="fARekapCari" class="form-control form-control-sm" placeholder="Cari blok rumah (contoh: A-01)..." oninput="renderRekapWarga()" />
+      </div>
+    `;
+    tableWrap.parentNode.insertBefore(f, tableWrap);
+  }
+}
+
+// Override renderAdminTrxHistory dengan filter lengkap + limit 60 item
+renderAdminTrxHistory = function() {
+  const tipeF = document.getElementById('fAKasTipe')?.value || 'ALL';
+  const ccF = document.getElementById('fAKasCC')?.value || 'ALL';
+  const metF = document.getElementById('fAKasMetode')?.value || 'ALL';
+  const q = (document.getElementById('fAKasCari')?.value || '').toLowerCase();
+
+  const filtered = (DASH.trxHistory || []).filter(t => {
+    const matchTipe = tipeF === 'ALL' || String(t.Tipe || '').toUpperCase() === tipeF;
+    const matchCC = ccF === 'ALL' || String(t.ID_CC || '').toUpperCase() === ccF;
+    const matchMet = metF === 'ALL' || String(t.Metode || '').toUpperCase() === metF;
+    const matchQ = !q ||
+      String(t.ID_Rumah_Ref || '').toLowerCase().includes(q) ||
+      String(t.Keterangan || '').toLowerCase().includes(q) ||
+      String(t.ID_Transaksi || '').toLowerCase().includes(q) ||
+      String(t.Mode_Ref || '').toLowerCase().includes(q);
+    return matchTipe && matchCC && matchMet && matchQ;
+  });
+
+  const list = filtered.slice(0, 60);
+  setHtml('listTrxHistory', list.length ? list.map(t => `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.Metode || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button></div></div></div>`).join('') : '<div class="text-muted small">Tidak ada riwayat kas yang cocok.</div>');
+};
+
+// Override renderAdminMeter dengan filter status & pencarian blok/periode
+renderAdminMeter = function() {
+  const stF = document.getElementById('fAMeterStatus')?.value || 'ALL';
+  const q = (document.getElementById('fAMeterCari')?.value || '').toLowerCase();
+
+  const filtered = (DASH.meterList || []).slice().reverse().filter(m => {
+    const sb = String(m.Status_Bayar || '').toUpperCase();
+    const matchSt = stF === 'ALL' || (stF === 'LUNAS' ? sb === 'LUNAS' : sb !== 'LUNAS');
+    const matchQ = !q ||
+      String(m.ID_Rumah || '').toLowerCase().includes(q) ||
+      String(m.Periode || '').toLowerCase().includes(q) ||
+      String(m.RT || '').toLowerCase().includes(q);
+    return matchSt && matchQ;
+  });
+
+  const list = filtered.slice(0, 60);
+  setHtml('listAMeter', list.length ? list.map(m => `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${m.ID_Rumah} (${m.RT}) • ${m.Periode}</div><div class="small text-muted">${m.Meter_Awal} → ${m.Meter_Akhir} (${m.Pemakaian_M3} m³)</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><div class="text-start text-sm-end"><div class="fw-bold">${rp(m.Tagihan_Rp)}</div><span class="badge bg-${String(m.Status_Bayar).toUpperCase() === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${m.Status_Bayar}</span></div><button class="btn btn-sm btn-outline-info rounded-pill" onclick="openPreviewMeter('${m.ID_Meter}')"><i class="bi bi-eye"></i></button></div></div>`).join('') : '<div class="text-muted small">Tidak ada data meteran yang cocok.</div>');
+};
+
+// Override renderAdminTiket dengan filter jenis (termasuk LAPOR_TAMU) & pencarian
+renderAdminTiket = function() {
+  const f = document.getElementById('fUpdStatus')?.value || 'ALL';
+  const jF = document.getElementById('fATiketJenis')?.value || 'ALL';
+  const q = (document.getElementById('fATiketCari')?.value || '').toLowerCase();
+
+  const list = (DASH.tiketList || []).filter(k => {
+    const matchSt = f === 'ALL' || String(k.Status || '').toUpperCase() === f;
+    const jn = String(k.Jenis || '').toUpperCase();
+    const matchJn = jF === 'ALL' || jn === jF || (jF === 'LAPOR_TAMU' && jn === 'TAMU');
+    const matchQ = !q ||
+      String(k.ID_Rumah || '').toLowerCase().includes(q) ||
+      String(k.Judul_Keperluan || '').toLowerCase().includes(q) ||
+      String(k.ID_Tiket || '').toLowerCase().includes(q);
+    return matchSt && matchJn && matchQ;
+  }).slice().reverse();
+
+  setHtml('listATiket', list.length ? list.map(k => `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap align-items-center"><span class="badge bg-secondary rounded-pill">${k.Status}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>${k.Jenis === 'UPDATE_DATA' && k.Status === 'PENDING_SEKRETARIS' ? `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` : `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`}</div></div></div>`).join('') : '<div class="text-muted small">Tidak ada data tiket yang cocok.</div>');
+};
+
+// Override renderRekapWarga dengan filter RT, status, pencarian & tombol Follow-Up WA
+renderRekapWarga = function() {
+  const rtF = document.getElementById('fARekapRT')?.value || 'ALL';
+  const stF = document.getElementById('fARekapStatus')?.value || 'ALL';
+  const q = (document.getElementById('fARekapCari')?.value || '').toLowerCase();
+
+  const rows = (DASH.rekapWarga || []).filter(r => {
+    const matchRT = rtF === 'ALL' || String(r.rt || '').toUpperCase() === rtF;
+    const matchSt = stF === 'ALL' || String(r.status_iuran || '').toUpperCase() === stF;
+    const matchQ = !q || String(r.id_rumah || '').toLowerCase().includes(q);
+    return matchRT && matchSt && matchQ;
+  });
+
+  setHtml('tblRekapWarga', rows.length ? rows.map(r => {
+    let waNorm = String(r.no_hp || '').replace(/\D/g, '');
+    if (waNorm.startsWith('0')) waNorm = '62' + waNorm.slice(1);
+    const msg = encodeURIComponent(`Halo Bapak/Ibu warga Blok ${r.id_rumah} (${r.rt}), mengingatkan untuk pembayaran Iuran RT periode ${r.periode} sebesar ${rp(r.nominal_iuran)}. Terima kasih.`);
+    const waBtn = (r.status_iuran !== 'LUNAS' && waNorm)
+      ? `<a href="https://wa.me/${waNorm}?text=${msg}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill ms-2 py-0 px-2" title="Kirim Pengingat WA"><i class="bi bi-whatsapp"></i></a>`
+      : '';
+    return `<tr>
+      <td class="fw-bold text-nowrap">${r.id_rumah}</td>
+      <td class="text-nowrap">${r.rt}</td>
+      <td class="text-nowrap">${r.periode}</td>
+      <td class="text-nowrap">${rp(r.nominal_iuran)}</td>
+      <td class="text-nowrap"><span class="badge bg-${r.status_iuran === 'LUNAS' ? 'success' : 'warning text-dark'} rounded-pill">${r.status_iuran}</span>${waBtn}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="text-center text-muted small py-3">Tidak ada data warga yang cocok.</td></tr>');
+};
+
+// Hook ensureAdminFilters ke renderAdminDashboard
+const _origRenderAdminDashboard_v169 = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+renderAdminDashboard = function() {
+  ensureAdminFilters();
+  if (_origRenderAdminDashboard_v169) _origRenderAdminDashboard_v169();
+};
