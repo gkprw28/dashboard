@@ -1,6 +1,6 @@
 /**
 - FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
-- Versi: v17.9 (Consolidated & Cleaned: Base + v16.6–v17.8 + LKB Batch Fix + Donasi & SPS Void)
+- Versi: v18.0 (Consolidated: Base + v16.6–v17.9 + Auto Load More 10 Row)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -131,6 +131,120 @@ function extractTrxReason(t) {
   return '';
 }
 
+// ==================== AUTO LOAD MORE (10 ITEM PER TAMPILAN) ====================
+const LOAD_MORE_STEP = 10;
+const LOAD_MORE_LIST_IDS = [
+  'listWTrx', 'listWMeter', 'listWTiket', 'listWUpdateData',
+  'listPendingTrx', 'listVerifHistory', 'listTrxHistory',
+  'listAMeter', 'listATiket', 'listProjects',
+  'listAdminLKB', 'listAdminSPS', 'listDonasiWargaAlokasi',
+  'listAdminPengumuman'
+];
+const _loadMoreLimits = {};
+let _lmApplying = false;
+
+function getLoadMoreItems(id) {
+  const el = document.getElementById(id);
+  if (!el) return [];
+  if (id === 'tblRekapWarga') {
+    return Array.from(el.querySelectorAll('tr')).filter(tr => !tr.querySelector('td[colspan]'));
+  }
+  return Array.from(el.querySelectorAll(':scope > .list-item-card'));
+}
+
+function getLoadMoreControlsHost(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  return id === 'tblRekapWarga' ? (el.closest('.table-responsive') || el) : el;
+}
+
+function applyLoadMoreToId(id) {
+  const el = document.getElementById(id);
+  const host = getLoadMoreControlsHost(id);
+  if (!el || !host) return;
+
+  const items = getLoadMoreItems(id);
+  const total = items.length;
+  const ctrlId = `lmCtrl_${id}`;
+  let ctrl = document.getElementById(ctrlId);
+
+  if (total <= LOAD_MORE_STEP) {
+    items.forEach(item => item.classList.remove('d-none'));
+    if (ctrl) ctrl.remove();
+    return;
+  }
+
+  const limit = _loadMoreLimits[id] || LOAD_MORE_STEP;
+  items.forEach((item, idx) => {
+    item.classList.toggle('d-none', idx >= limit);
+  });
+
+  if (!ctrl) {
+    ctrl = document.createElement('div');
+    ctrl.id = ctrlId;
+    ctrl.className = 'lm-controls d-flex justify-content-center align-items-center flex-wrap gap-2 mt-2 mb-1';
+    host.insertAdjacentElement('afterend', ctrl);
+  }
+
+  const shown = Math.min(limit, total);
+  const sisa = total - shown;
+
+  if (sisa > 0) {
+    const nextBatch = Math.min(LOAD_MORE_STEP, sisa);
+    ctrl.innerHTML = `
+      <span class="small text-muted">Menampilkan ${shown} dari ${total}</span>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="loadMoreStep('${id}')">
+        <i class="bi bi-chevron-down me-1"></i>Tampilkan ${nextBatch} Lagi
+      </button>
+      ${sisa > LOAD_MORE_STEP ? `<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 ms-1" onclick="loadMoreAll('${id}')">Lihat Semua</button>` : ''}`;
+  } else {
+    ctrl.innerHTML = `
+      <span class="small text-muted">Semua ${total} data ditampilkan</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="loadMoreReset('${id}')">
+        <i class="bi bi-chevron-up me-1"></i>Ringkas (${LOAD_MORE_STEP})
+      </button>`;
+  }
+}
+
+function applyAllLoadMore() {
+  if (_lmApplying) return;
+  _lmApplying = true;
+  try {
+    LOAD_MORE_LIST_IDS.forEach(applyLoadMoreToId);
+    applyLoadMoreToId('tblRekapWarga');
+  } finally {
+    _lmApplying = false;
+  }
+}
+
+function loadMoreStep(id) {
+  _loadMoreLimits[id] = (_loadMoreLimits[id] || LOAD_MORE_STEP) + LOAD_MORE_STEP;
+  applyLoadMoreToId(id);
+}
+function loadMoreAll(id) {
+  _loadMoreLimits[id] = 999999;
+  applyLoadMoreToId(id);
+}
+function loadMoreReset(id) {
+  _loadMoreLimits[id] = LOAD_MORE_STEP;
+  applyLoadMoreToId(id);
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+(function initLoadMoreObserver() {
+  let timer = null;
+  const obs = new MutationObserver(() => {
+    if (_lmApplying) return;
+    clearTimeout(timer);
+    timer = setTimeout(applyAllLoadMore, 60);
+  });
+  window.addEventListener('DOMContentLoaded', () => {
+    obs.observe(document.body, { childList: true, subtree: true });
+    applyAllLoadMore();
+  });
+})();
+
 // ==================== MOBILE CSS & MODAL FIX ====================
 (function injectMobilePolishCSS() {
   if (document.getElementById('cssMobilePolishV172')) return;
@@ -138,6 +252,7 @@ function extractTrxReason(t) {
   st.id = 'cssMobilePolishV172';
   st.textContent = `
     #modalPreview .table-responsive table { min-width: 460px; }
+    .lm-controls { padding: 4px 0; }
     @media (max-width: 575.98px) {
       #modalPreview .modal-body { padding: 14px; }
       #modalPreview .doc-thumb { max-height: 120px; }
@@ -1251,7 +1366,6 @@ function renderProjects() {
     const st = String(p.Status || 'AKTIF').toUpperCase(), isClosed = isFinalClosedStatus(st), isDone = st === 'SELESAI';
     const est = Number(p.Est_Anggaran_Rp || 0), real = Number(p.Realisasi_Rp || 0), pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
 
-    // Hitung total SPS (kecuali VOID) & LKB yang terhubung ke project ini
     const prjIdUp = String(p.ID_Project || '').toUpperCase();
     const spsItems = (DASH?.spsList || []).filter(s => String(s.ID_Project || '').toUpperCase() === prjIdUp && String(s.Status || '').toUpperCase() !== 'VOID');
     const spsTotal = spsItems.reduce((sum, s) => sum + Number(s.Est_Nilai_Rp || 0), 0);
