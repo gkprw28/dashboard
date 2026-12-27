@@ -1160,7 +1160,21 @@ function openDetailProject(id_project) {
   const docs = String(p.Dokumen_Wajib || '').split(',').map(s => s.trim()).filter(Boolean);
   const realList = (DASH?.trxHistory || []).filter(t => String(t.ID_Rumah_Ref || '').toUpperCase() === id_project.toUpperCase() && t.Tipe === 'KELUAR');
   const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
-  const html = `<div class="row g-2 mb-3 small"><div class="col-6"><strong>ID Project:</strong><br/>${p.ID_Project}</div><div class="col-6"><strong>Scope / PIC:</strong><br/>${p.RT_Scope} • ${p.PIC || '-'}</div><div class="col-6"><strong>Jadwal:</strong><br/>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</div><div class="col-6"><strong>Anggaran:</strong><br/>Est: ${rp(p.Est_Anggaran_Rp)} • <strong class="text-success">Real: ${rp(p.Realisasi_Rp)}</strong></div></div><div class="p-3 bg-light rounded-3 mb-3 small"><strong>Detail / Latar Belakang:</strong><br/>${p.Keterangan || '-'}</div><div class="mb-3"><strong class="small d-block mb-1">Dokumen Persetujuan:</strong>${docs.length ? docs.map(d => `<span class="badge bg-primary-subtle text-primary border rounded-pill me-1 mb-1">${DOC_LABELS_V177[d] || d}</span>`).join('') : '<span class="small text-muted">Tidak ada dokumen wajib dipilih.</span>'}</div><div class="mb-3"><strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}</div><div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>`;
+  const spsList = (DASH?.spsList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
+
+  const html = `
+    <div class="row g-2 mb-3 small">
+      <div class="col-6"><strong>ID Project:</strong><br/>${p.ID_Project}</div>
+      <div class="col-6"><strong>Scope / PIC:</strong><br/>${p.RT_Scope} • ${p.PIC || '-'}</div>
+      <div class="col-6"><strong>Jadwal:</strong><br/>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</div>
+      <div class="col-6"><strong>Anggaran:</strong><br/>Est: ${rp(p.Est_Anggaran_Rp)} • <strong class="text-success">Real: ${rp(p.Realisasi_Rp)}</strong></div>
+    </div>
+    <div class="p-3 bg-light rounded-3 mb-3 small"><strong>Detail / Latar Belakang:</strong><br/>${p.Keterangan || '-'}</div>
+    <div class="mb-3"><strong class="small d-block mb-1">Dokumen Persetujuan:</strong>${docs.length ? docs.map(d => `<span class="badge bg-primary-subtle text-primary border rounded-pill me-1 mb-1">${DOC_LABELS_V177[d] || d}</span>`).join('') : '<span class="small text-muted">Tidak ada dokumen wajib dipilih.</span>'}</div>
+    <div class="mb-3"><strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}</div>
+    <div class="mb-3"><strong class="small d-block mb-1">Sumbangan Barang / Jasa (SPS): ${spsList.length} item</strong>${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}</div>
+    <div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>`;
+
   const footer = `<button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button><button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button><button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>`;
   showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
 }
@@ -1181,15 +1195,24 @@ async function generateDocProjectToDrive(id_project, mode) {
 }
 
 async function promptRealisasiProject(id_project, nama) {
-  const ccOpts = (DASH?.saldoCC || []).map(c => `<option value="${c.id_cc}" ${c.id_cc === 'CC-P' ? 'selected' : ''}>${c.id_cc} - ${c.nama}</option>`).join('');
+  const ccOpts = (DASH?.saldoCC || []).map(c => `<option value="${c.id_cc}" ${c.id_cc === 'CC-P' ? 'selected' : ''}>${c.id_cc} - ${c.nama} (Saldo: ${rp(c.saldo)})</option>`).join('');
   const { value: form } = await Swal.fire({
     title: 'Catat Realisasi Project',
     html: `<div class="text-start small mb-2 fw-semibold text-primary">${nama} (${id_project})</div><div class="text-start mb-2"><label class="form-label small mb-1">Sumber Dana</label><select id="swPrjCC" class="form-select form-select-sm">${ccOpts}</select></div><div class="row g-2 mb-2 text-start"><div class="col-6"><label class="form-label small mb-1">Nominal (Rp)</label><input type="number" id="swPrjNom" class="form-control form-control-sm" min="1" /></div><div class="col-6"><label class="form-label small mb-1">Metode</label><select id="swPrjMet" class="form-select form-select-sm"><option value="CASH">CASH</option><option value="TRANSFER">TRANSFER</option></select></div></div><div class="text-start mb-2"><label class="form-label small mb-1">Keterangan</label><input type="text" id="swPrjKet" class="form-control form-control-sm" /></div><div class="text-start"><label class="form-label small mb-1">Foto Nota</label><input type="file" id="swPrjFoto" class="form-control form-control-sm" accept="image/*" /></div>`,
     showCancelButton: true, confirmButtonText: 'Simpan Realisasi',
     preConfirm: async () => {
+      const id_cc = document.getElementById('swPrjCC').value;
       const nom = Number(document.getElementById('swPrjNom').value || 0);
       if (nom <= 0) { Swal.showValidationMessage('Nominal wajib lebih dari 0'); return false; }
-      return { id_cc: document.getElementById('swPrjCC').value, nominal: nom, metode: document.getElementById('swPrjMet').value, keterangan: document.getElementById('swPrjKet').value, foto_base64: await fileToBase64(document.getElementById('swPrjFoto').files[0]) };
+
+      const ccObj = (DASH?.saldoCC || []).find(c => String(c.id_cc).toUpperCase() === String(id_cc).toUpperCase());
+      const saldoCC = Number(ccObj?.saldo || 0);
+      if (nom > saldoCC) {
+        Swal.showValidationMessage(`Saldo ${id_cc} hanya ${rp(saldoCC)}! Tidak boleh minus.`);
+        return false;
+      }
+
+      return { id_cc, nominal: nom, metode: document.getElementById('swPrjMet').value, keterangan: document.getElementById('swPrjKet').value, foto_base64: await fileToBase64(document.getElementById('swPrjFoto').files[0]) };
     }
   });
   if (!form) return;
@@ -1347,8 +1370,23 @@ async function handleKasMasuk(e) {
 
 async function handlePengeluaran(e) {
   e.preventDefault();
-  const res = await api({ action: 'submitPengeluaran', id_admin: SESSION.id_admin, id_cc: document.getElementById('exCC').value, rt: document.getElementById('exRT').value, metode: document.getElementById('exMetode').value, nominal: document.getElementById('exNominal').value, keterangan: document.getElementById('exKet').value, foto_base64: await fileToBase64(document.getElementById('exFoto').files[0]) }, 'Menyimpan Pengeluaran...', 'Mengompres nota & mencatat kas keluar.', true);
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
+  const idCC = document.getElementById('exCC').value;
+  const nominal = Number(document.getElementById('exNominal').value || 0);
+  const ccObj = (DASH?.saldoCC || []).find(c => String(c.id_cc).toUpperCase() === String(idCC).toUpperCase());
+  const saldoCC = Number(ccObj?.saldo || 0);
+
+  if (nominal <= 0) return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  if (nominal > saldoCC) {
+    return Swal.fire({
+      icon: 'error',
+      title: 'Saldo Cost Center Tidak Cukup!',
+      html: `Saldo <strong>${idCC}</strong> saat ini hanya <strong>${rp(saldoCC)}</strong>.<br/>Tidak bisa melakukan pengeluaran sebesar <strong>${rp(nominal)}</strong> (CC tidak boleh minus).`
+    });
+  }
+
+  const res = await api({ action: 'submitPengeluaran', id_admin: SESSION.id_admin, id_cc: idCC, rt: document.getElementById('exRT').value, metode: document.getElementById('exMetode').value, nominal, keterangan: document.getElementById('exKet').value, foto_base64: await fileToBase64(document.getElementById('exFoto').files[0]) }, 'Menyimpan Pengeluaran...', 'Mengompres nota & mencatat kas keluar.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 
 function syncMeterAwal() {
