@@ -192,19 +192,29 @@ function applyLoadMoreToId(id) {
   if (sisa > 0) {
     const nextBatch = Math.min(LOAD_MORE_STEP, sisa);
     ctrl.innerHTML = `
-      <span class="small text-muted">Menampilkan ${shown} dari ${total}</span>
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="loadMoreStep('${id}')">
-        <i class="bi bi-chevron-down me-1"></i>Tampilkan ${nextBatch} Lagi
-      </button>
-      ${sisa > LOAD_MORE_STEP ? `<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 ms-1" onclick="loadMoreAll('${id}')">Lihat Semua</button>` : ''}`;
+    <span class="small text-muted">Menampilkan ${shown} dari ${total}</span>
+     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-lm-action="step" data-lm-id="${id}" onclick="loadMoreStep('${id}')">
+       <i class="bi bi-chevron-down me-1"></i>Tampilkan ${nextBatch} Lagi
+     </button>
+     ${sisa > LOAD_MORE_STEP ? `<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 ms-1" data-lm-action="all" data-lm-id="${id}" onclick="loadMoreAll('${id}')">Lihat Semua</button>` : ''}`;
   } else {
     ctrl.innerHTML = `
-      <span class="small text-muted">Semua ${total} data ditampilkan</span>
-      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="loadMoreReset('${id}')">
-        <i class="bi bi-chevron-up me-1"></i>Ringkas (${LOAD_MORE_STEP})
-      </button>`;
+    <span class="small text-muted">Semua ${total} data ditampilkan</span>
+     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-lm-action="reset" data-lm-id="${id}" onclick="loadMoreReset('${id}')">
+       <i class="bi bi-chevron-up me-1"></i>Ringkas (${LOAD_MORE_STEP})
+     </button>`;
   }
 }
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.lm-controls [data-lm-action]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-lm-id');
+  const act = btn.getAttribute('data-lm-action');
+  if (act === 'step') loadMoreStep(id);
+  else if (act === 'all') loadMoreAll(id);
+  else if (act === 'reset') loadMoreReset(id);
+});
 
 function applyAllLoadMore() {
   if (_lmApplying) return;
