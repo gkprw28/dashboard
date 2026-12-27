@@ -596,6 +596,7 @@ function cetakKwitansi(id) {
 function renderKontakPenting() {
   const home = document.getElementById('wPageHome');
   if (!home) return;
+
   let box = document.getElementById('boxKontakPentingWarga');
   if (!box) {
     box = document.createElement('div');
@@ -603,9 +604,17 @@ function renderKontakPenting() {
     box.className = 'card-app mt-3';
     home.appendChild(box);
   }
+
   const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0)
     ? DASH.kontakPenting
     : KONTAK_PENTING;
+
+  // Pisahkan Orchestrator (ByU) dari daftar kontak pengurus
+  const orchestrator = listKontak.find(k =>
+    String(k.role || '').toLowerCase().includes('orchestrator') ||
+    String(k.nama || '').toLowerCase() === 'byu'
+  );
+  const kontakLain = listKontak.filter(k => k !== orchestrator);
 
   box.innerHTML = `
     <div class="card-app-header">
@@ -614,7 +623,7 @@ function renderKontakPenting() {
     </div>
     <div class="card-app-body">
       <div class="row g-2">
-        ${listKontak.map(k => `
+        ${kontakLain.map(k => `
           <div class="col-12 col-sm-6 col-md-3">
             <a href="https://wa.me/${k.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100">
               <div class="d-flex align-items-center gap-2">
@@ -632,6 +641,37 @@ function renderKontakPenting() {
       </div>
     </div>
   `;
+
+  // Card Kredit Orchestrator tersendiri di bawah Kontak Penting
+  let creditBox = document.getElementById('boxCreditOrchestrator');
+  if (orchestrator) {
+    if (!creditBox) {
+      creditBox = document.createElement('div');
+      creditBox.id = 'boxCreditOrchestrator';
+      creditBox.className = 'mt-3 mb-2';
+      box.insertAdjacentElement('afterend', creditBox);
+    }
+    creditBox.innerHTML = `
+      <a href="https://wa.me/${orchestrator.wa}" target="_blank" rel="noopener" class="text-decoration-none d-block">
+        <div class="card-app mb-0 border-0" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #fff;">
+          <div class="card-app-body py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:rgba(56,189,248,0.18);color:#38bdf8;flex-shrink:0;">
+                <i class="bi bi-cpu-fill fs-5"></i>
+              </div>
+              <div>
+                <div class="small opacity-75" style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;">System & Portal Orchestrator</div>
+                <div class="fw-bold">${orchestrator.nama} <span class="badge bg-info text-dark rounded-pill ms-1" style="font-size:10px;">${orchestrator.role}</span></div>
+              </div>
+            </div>
+            <span class="btn btn-sm btn-outline-light rounded-pill px-3"><i class="bi bi-whatsapp me-1"></i>Hubungi</span>
+          </div>
+        </div>
+      </a>
+    `;
+  } else if (creditBox) {
+    creditBox.remove();
+  }
 }
 
 // ==================== FITUR 4: FILTER RIWAYAT PEMBAYARAN & METERAN ====================
