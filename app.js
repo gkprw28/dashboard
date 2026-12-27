@@ -2632,3 +2632,29 @@ renderAdminDashboard = function() {
   ensurePengaturanListsUI();
   renderAdminPengaturanLists();
 };
+// =========================================================================
+// PATCH v17.2 — PRIORITAS 4: RESPONSIVITAS MOBILE
+// =========================================================================
+
+(function injectMobilePolishCSS() {
+  if (document.getElementById('cssMobilePolishV172')) return;
+  const st = document.createElement('style');
+  st.id = 'cssMobilePolishV172';
+  st.textContent = `
+    #modalPreview .table-responsive table {
+      min-width: 460px;
+    }
+    @media (max-width: 575.98px) {
+      #modalPreview .modal-body { padding: 14px; }
+      #modalPreview .doc-thumb { max-height: 120px; }
+    }
+  `;
+  document.head.appendChild(st);
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['tnBlokN', 'mBlokN', 'shBlokN'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('inputmode', 'numeric');
+  });
+});

@@ -72,7 +72,19 @@
     .embed-img-preview { width: 100%; max-height: 360px; object-fit: contain; border-radius: 14px; background: #f1f5f9; border: 1px solid #e2e8f0; }
     .doc-thumb { width: 100%; max-height: 160px; object-fit: cover; border-radius: 10px; border: 1px solid #cbd5e1; }
     .hidden { display: none !important; }
-    .nav-pills.nav-tabs-center { display: flex; flex-wrap: nowrap; justify-content: safe center; gap: 8px; overflow-x: auto; padding: 10px 6px 8px; scrollbar-width: none; }
+    .nav-pills.nav-tabs-center {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: safe center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 10px 8px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      mask-image: linear-gradient(to right, transparent 0%, black 3%, black 97%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 3%, black 97%, transparent 100%);
+    }
+    .nav-pills.nav-tabs-center::-webkit-scrollbar { display: none; }
     .nav-pills .nav-link { position: relative; display: inline-flex; align-items: center; gap: 6px; color: #475569; font-weight: 600; border-radius: 999px; padding: 9px 16px; font-size: 0.86rem; background: #fff; border: 1px solid #cbd5e1; white-space: nowrap; }
     .nav-pills .nav-link.active { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; }
     #globalLoader { position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -323,7 +335,7 @@
                   <label class="form-label small fw-semibold">Blok (A-I)</label>
                   <div class="input-group">
                     <input type="text" class="form-control text-uppercase fw-bold" id="tnBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'tnBlokN')" />
-                    <input type="text" class="form-control fw-bold" id="tnBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'tnNominal')" onkeydown="handleBlokNumKeydown(event, 'tnBlokL')" />
+                    <input type="text" inputmode="numeric" class="form-control fw-bold" id="tnBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'tnNominal')" onkeydown="handleBlokNumKeydown(event, 'tnBlokL')" />
                   </div>
                 </div>
                 <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tnJenis"><option value="IURAN_RT">Iuran RT</option><option value="HIPAM">HIPAM</option><option value="DONASI">Donasi</option></select></div>
@@ -368,7 +380,7 @@
                 <div class="col-6 col-md-2">
                   <div class="input-group">
                     <input type="text" class="form-control text-uppercase fw-bold" id="mBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'mBlokN'); syncMeterAwal();" />
-                    <input type="text" class="form-control fw-bold" id="mBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'mAkhir'); syncMeterAwal();" onkeydown="handleBlokNumKeydown(event, 'mBlokL')" />
+                    <input type="text" inputmode="numeric" class="form-control fw-bold" id="mBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'mAkhir'); syncMeterAwal();" onkeydown="handleBlokNumKeydown(event, 'mBlokL')" />
                   </div>
                 </div>
                 <div class="col-6 col-md-2"><input type="number" class="form-control" id="mAwal" placeholder="Meter Awal" required /></div>
@@ -386,7 +398,7 @@
                 <div class="col-6 col-md-3">
                   <div class="input-group">
                     <input type="text" class="form-control text-uppercase fw-bold" id="shBlokL" maxlength="1" required oninput="handleBlokLetterInput(this, 'shBlokN')" />
-                    <input type="text" class="form-control fw-bold" id="shBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'shStatus')" onkeydown="handleBlokNumKeydown(event, 'shBlokL')" />
+                    <input type="text" inputmode="numeric" class="form-control fw-bold" id="shBlokN" maxlength="2" required oninput="handleBlokNumInput(this, 'shStatus')" onkeydown="handleBlokNumKeydown(event, 'shBlokL')" />
                   </div>
                 </div>
                 <div class="col-6 col-md-3"><select class="form-select" id="shStatus"><option value="AKTIF">AKTIF</option><option value="BLOKIR">BLOKIR</option><option value="NONAKTIF">NONAKTIF</option></select></div>
