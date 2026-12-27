@@ -184,37 +184,52 @@ function applyLoadMoreToId(id) {
     ctrl.id = ctrlId;
     ctrl.className = 'lm-controls d-flex justify-content-center align-items-center flex-wrap gap-2 mt-2 mb-1';
     host.insertAdjacentElement('afterend', ctrl);
+  } else if (ctrl.previousElementSibling !== host) {
+    // Pastikan posisi kontrol tetap menempel tepat setelah host jika container di-render ulang
+    host.insertAdjacentElement('afterend', ctrl);
   }
 
   const shown = Math.min(limit, total);
   const sisa = total - shown;
+  const stateKey = `${shown}|${total}|${sisa}`;
+
+  // GUARD PENTING: Jangan tulis ulang innerHTML jika state tidak berubah
+  // (mencegah node tombol ter-detach saat mousedown/mouseup di desktop PC)
+  if (ctrl.dataset.lmState === stateKey) return;
+  ctrl.dataset.lmState = stateKey;
 
   if (sisa > 0) {
     const nextBatch = Math.min(LOAD_MORE_STEP, sisa);
     ctrl.innerHTML = `
-    <span class="small text-muted">Menampilkan ${shown} dari ${total}</span>
-     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-lm-action="step" data-lm-id="${id}" onclick="loadMoreStep('${id}')">
-       <i class="bi bi-chevron-down me-1"></i>Tampilkan ${nextBatch} Lagi
-     </button>
-     ${sisa > LOAD_MORE_STEP ? `<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 ms-1" data-lm-action="all" data-lm-id="${id}" onclick="loadMoreAll('${id}')">Lihat Semua</button>` : ''}`;
+      <span class="small text-muted">Menampilkan ${shown} dari ${total}</span>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-lm-action="step" data-lm-id="${id}">
+        <i class="bi bi-chevron-down me-1"></i>Tampilkan ${nextBatch} Lagi
+      </button>
+      ${sisa > LOAD_MORE_STEP ? `<button type="button" class="btn btn-sm btn-link text-decoration-none p-0 ms-1" data-lm-action="all" data-lm-id="${id}">Lihat Semua</button>` : ''}`;
   } else {
     ctrl.innerHTML = `
-    <span class="small text-muted">Semua ${total} data ditampilkan</span>
-     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-lm-action="reset" data-lm-id="${id}" onclick="loadMoreReset('${id}')">
-       <i class="bi bi-chevron-up me-1"></i>Ringkas (${LOAD_MORE_STEP})
-     </button>`;
+      <span class="small text-muted">Semua ${total} data ditampilkan</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-lm-action="reset" data-lm-id="${id}">
+        <i class="bi bi-chevron-up me-1"></i>Ringkas (${LOAD_MORE_STEP})
+      </button>`;
   }
 }
 
+// Single source of truth: Event delegation saja (tanpa inline onclick -> anti double-trigger)
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.lm-controls [data-lm-action]');
   if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+
   const id = btn.getAttribute('data-lm-id');
   const act = btn.getAttribute('data-lm-action');
+  if (!id || !act) return;
+
   if (act === 'step') loadMoreStep(id);
   else if (act === 'all') loadMoreAll(id);
   else if (act === 'reset') loadMoreReset(id);
-});
+}, true); // capture phase agar lebih kebal terhadap handler lain
 
 function applyAllLoadMore() {
   if (_lmApplying) return;
@@ -231,10 +246,12 @@ function loadMoreStep(id) {
   _loadMoreLimits[id] = (_loadMoreLimits[id] || LOAD_MORE_STEP) + LOAD_MORE_STEP;
   applyLoadMoreToId(id);
 }
+
 function loadMoreAll(id) {
   _loadMoreLimits[id] = 999999;
   applyLoadMoreToId(id);
 }
+
 function loadMoreReset(id) {
   _loadMoreLimits[id] = LOAD_MORE_STEP;
   applyLoadMoreToId(id);
@@ -244,10 +261,14 @@ function loadMoreReset(id) {
 
 (function initLoadMoreObserver() {
   let timer = null;
-  const obs = new MutationObserver(() => {
+  const obs = new MutationObserver((mutations) => {
     if (_lmApplying) return;
+    // Abaikan mutasi yang terjadi di dalam .lm-controls sendiri
+    const isOnlyCtrl = mutations.every(m => m.target?.closest?.('.lm-controls'));
+    if (isOnlyCtrl) return;
+
     clearTimeout(timer);
-    timer = setTimeout(applyAllLoadMore, 60);
+    timer = setTimeout(applyAllLoadMore, 80);
   });
   window.addEventListener('DOMContentLoaded', () => {
     obs.observe(document.body, { childList: true, subtree: true });
