@@ -1,6 +1,6 @@
 /**
- * FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
- * Versi: v17.9 (Consolidated & Cleaned: Base + v16.6–v17.8 + LKB Batch Fix)
+- FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
+- Versi: v17.9 (Consolidated & Cleaned: Base + v16.6–v17.8 + LKB Batch Fix + Donasi & SPS Void)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -387,7 +387,7 @@ function applyAdminRBAC() {
   showEl('navAKas', f.isSuper || f.isBend || f.isHipam);
   showEl('navAHipam', f.isSuper || f.isHipam);
   showEl('navATiket', f.isSuper || f.isSek || f.isRT || f.isRW || f.isBend);
-  showEl('navAProject', f.isSuper || f.isBend || f.isRT || f.isRW);
+  showEl('navAProject', true);
   showEl('navARekap', f.isSuper || f.isBend || f.isRT || f.isRW);
   showEl('navAPengaturan', f.isSuper || f.isBend || f.isHipam || f.isSek || f.isRT || f.isRW);
   showEl('boxTarifRT', f.isSuper || f.isBend);
@@ -923,6 +923,7 @@ function renderAdminDashboard() {
   renderAdminTiket();
   renderProjects();
   renderAdminLkbSps();
+  renderDonasiWargaAlokasi();
   renderRekapWarga();
   renderAdminPengaturanLists();
   updateAdminBadges();
@@ -1061,7 +1062,7 @@ function syncKasMasukRBAC() {
   }
 }
 
-// ==================== PROJECT, SPONSORSHIP, LKB BATCH & SPS ====================
+// ==================== PROJECT, SPONSORSHIP, LKB BATCH, SPS & ALOKASI DONASI ====================
 function upgradeFormProjectUI() {
   const form = document.querySelector('#tabAProject form[onsubmit="handleSubmitProject(event)"]');
   if (!form || form.dataset.upgradedV177) return;
@@ -1108,6 +1109,18 @@ function ensureProjectLkbSpsUI() {
     cardSps.innerHTML = `<div class="card-app-header"><span class="fw-bold"><i class="bi bi-gift-fill me-2 text-success"></i>Sumbangan Barang / Jasa (SPS)</span></div><div class="card-app-body"><form onsubmit="handleSubmitSPS(event)" class="row g-2 mb-3"><div class="col-12 col-md-3"><select class="form-select form-select-sm" id="spsPrj" required></select></div><div class="col-6 col-md-3"><input type="text" class="form-control form-control-sm" id="spsDonatur" placeholder="Nama Donatur" required /></div><div class="col-6 col-md-3"><input type="text" class="form-control form-control-sm" id="spsBarang" placeholder="Barang / Jasa" required /></div><div class="col-4 col-md-1"><input type="number" class="form-control form-control-sm" id="spsQty" placeholder="Qty" min="1" required /></div><div class="col-4 col-md-2"><input type="text" class="form-control form-control-sm" id="spsSatuan" placeholder="Satuan" value="unit" required /></div><div class="col-6 col-md-3"><input type="number" class="form-control form-control-sm" id="spsNilai" placeholder="Est. Nilai (Rp)" min="0" /></div><div class="col-6 col-md-3"><input type="text" class="form-control form-control-sm" id="spsLkbRef" placeholder="ID LKB Ref (opsional)" /></div><div class="col-12 col-md-6"><input type="file" class="form-control form-control-sm" id="spsFoto" accept="image/*" /></div><div class="col-12"><button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-plus-circle me-1"></i>Simpan Sumbangan</button></div></form><div id="listAdminSPS"></div></div>`;
     tab.appendChild(cardSps);
   }
+  if (!document.getElementById('boxAlokasiDonasi')) {
+    const cardDon = document.createElement('div');
+    cardDon.id = 'boxAlokasiDonasi';
+    cardDon.className = 'card-app';
+    cardDon.innerHTML = `
+      <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-bold"><i class="bi bi-wallet2 me-2 text-warning"></i>Sumbangan / Donasi Warga (Siap Alokasi ke Project)</span>
+        <span class="badge bg-warning-subtle text-dark rounded-pill">Wajib Ke-Trace</span>
+      </div>
+      <div class="card-app-body" id="listDonasiWargaAlokasi"></div>`;
+    tab.appendChild(cardDon);
+  }
 }
 
 function addLkbRow() {
@@ -1140,7 +1153,96 @@ function renderAdminLkbSps() {
   if (spsPrj) spsPrj.innerHTML = prjOpts;
 
   setHtml('listAdminLKB', (DASH?.lkbList || []).length ? DASH.lkbList.slice().reverse().map(x => `<div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold small">${x.Nama_Barang} <span class="badge bg-light text-dark border ms-1">${x.ID_Project}</span></div><div class="text-muted" style="font-size:12px;">${x.ID_LKB} • ${x.Qty_Rencana} ${x.Satuan} × ${rp(x.Est_Harga_Satuan)}</div></div><div class="text-end"><div class="fw-bold text-primary small">${rp(x.Est_Total)}</div><span class="badge bg-secondary rounded-pill" style="font-size:10px;">${x.Status || 'PENGAJUAN'}</span></div></div>`).join('') : '<div class="text-muted small">Belum ada kebutuhan project (LKB).</div>');
-  setHtml('listAdminSPS', (DASH?.spsList || []).length ? DASH.spsList.slice().reverse().map(x => `<div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold small">${x.Nama_Barang_Jasa} <span class="badge bg-success-subtle text-success ms-1">${x.Nama_Donatur}</span></div><div class="text-muted" style="font-size:12px;">${x.ID_SPS} • ${fmtTgl(x.Tanggal)} • ${x.ID_Project} • ${x.Qty} ${x.Satuan}</div></div><div class="text-end d-flex align-items-center gap-2"><span class="fw-bold text-success small">${rp(x.Est_Nilai_Rp)}</span>${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2"><i class="bi bi-eye"></i></a>` : ''}</div></div>`).join('') : '<div class="text-muted small">Belum ada sumbangan barang/jasa (SPS).</div>');
+  setHtml('listAdminSPS', (DASH?.spsList || []).length ? DASH.spsList.slice().reverse().map(x => {
+    const isVoid = String(x.Status || '').toUpperCase() === 'VOID';
+    return `<div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2 ${isVoid ? 'opacity-50' : ''}">
+      <div>
+        <div class="fw-bold small">${x.Nama_Barang_Jasa} <span class="badge bg-success-subtle text-success ms-1">${x.Nama_Donatur}</span> ${isVoid ? '<span class="badge bg-danger ms-1">VOID</span>' : ''}</div>
+        <div class="text-muted" style="font-size:12px;">${x.ID_SPS} • ${fmtTgl(x.Tanggal)} • ${x.ID_Project} • ${x.Qty} ${x.Satuan}</div>
+      </div>
+      <div class="text-end d-flex align-items-center gap-2">
+        <span class="fw-bold ${isVoid ? 'text-decoration-line-through text-muted' : 'text-success'} small">${rp(x.Est_Nilai_Rp)}</span>
+        ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2"><i class="bi bi-eye"></i></a>` : ''}
+        ${!isVoid ? `<button class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="voidSPS('${x.ID_SPS}')">Batal</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada sumbangan barang/jasa (SPS).</div>');
+}
+
+function renderDonasiWargaAlokasi() {
+  const el = document.getElementById('listDonasiWargaAlokasi');
+  if (!el) return;
+  const prjIds = new Set((DASH?.projectList || []).map(p => String(p.ID_Project || '').toUpperCase()));
+  const donasiList = (DASH?.trxHistory || []).filter(t => {
+    const mode = String(t.Mode_Ref || '').toUpperCase();
+    const isDonasi = mode.includes('SUMBANG') || mode.includes('DONASI');
+    const st = String(t.Status_Verif || '').toUpperCase();
+    return isDonasi && st === 'APPROVED' && t.Tipe === 'MASUK';
+  });
+
+  if (!donasiList.length) {
+    el.innerHTML = '<div class="text-muted small">Belum ada transaksi sumbangan/donasi warga yang disetujui.</div>';
+    return;
+  }
+
+  const prjOpts = (DASH?.projectList || []).map(p => `<option value="${p.ID_Project}">${p.ID_Project} - ${p.Nama_Project}</option>`).join('');
+  el.innerHTML = donasiList.map(t => {
+    const refUp = String(t.ID_Rumah_Ref || '').toUpperCase();
+    const sudahLink = prjIds.has(refUp);
+    return `
+      <div class="list-item-card py-2 px-3 mb-2 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+          <div class="fw-bold small">${t.ID_Transaksi} • ${rp(t.Nominal_Rp)}
+            ${sudahLink ? `<span class="badge bg-success-subtle text-success ms-1">Teralokasi: ${t.ID_Rumah_Ref}</span>` : `<span class="badge bg-danger-subtle text-danger ms-1">Belum Dialokasikan</span>`}
+          </div>
+          <div class="text-muted" style="font-size:12px;">${fmtTgl(t.Tanggal)} • ${t.Keterangan || '-'} • dari ${t.ID_Rumah_Ref || '-'}</div>
+        </div>
+        ${!sudahLink && prjOpts ? `
+          <div class="d-flex gap-2 align-items-center">
+            <select class="form-select form-select-sm" id="alokPrj_${t.ID_Transaksi}" style="min-width:170px;">${prjOpts}</select>
+            <button class="btn btn-sm btn-warning rounded-pill px-3 text-nowrap" onclick="alokasikanDonasiKeProject('${t.ID_Transaksi}')">Alokasikan</button>
+          </div>` : (sudahLink ? `
+          <button class="btn btn-sm btn-outline-danger rounded-pill px-3 text-nowrap" onclick="batalAlokasiDonasi('${t.ID_Transaksi}')">Batal Alokasi</button>` : '')}
+      </div>`;
+  }).join('');
+}
+
+async function alokasikanDonasiKeProject(id_transaksi) {
+  const id_project = document.getElementById(`alokPrj_${id_transaksi}`)?.value;
+  if (!id_project) return Swal.fire('Info', 'Pilih project tujuan dulu!', 'warning');
+  const res = await api({ action: 'alokasiDonasiProject', id_admin: SESSION.id_admin, id_transaksi, id_project }, 'Mengalokasikan Sumbangan...', 'Menghubungkan donasi warga ke project.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) loadDashboard();
+}
+
+async function batalAlokasiDonasi(id_transaksi) {
+  const conf = await Swal.fire({
+    title: 'Batalkan Alokasi Donasi?',
+    text: `Donasi ${id_transaksi} akan dilepas dari project dan kembali ke daftar Belum Dialokasikan.`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'Ya, Lepas'
+  });
+  if (!conf.isConfirmed) return;
+  const res = await api({ action: 'batalAlokasiDonasi', id_admin: SESSION.id_admin, id_transaksi }, 'Melepas Alokasi...', 'Mengembalikan status donasi.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) loadDashboard();
+}
+
+async function voidSPS(id_sps) {
+  const { value: alasan } = await Swal.fire({
+    title: 'Batalkan / Void SPS?',
+    input: 'text',
+    inputPlaceholder: 'Alasan pembatalan (wajib)',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'Ya, Void'
+  });
+  if (!alasan) return;
+  const res = await api({ action: 'voidSPS', id_admin: SESSION.id_admin, id_sps, alasan }, 'Membatalkan SPS...', 'Memperbarui catatan project.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) loadDashboard();
 }
 
 function renderProjects() {
@@ -1149,9 +1251,9 @@ function renderProjects() {
     const st = String(p.Status || 'AKTIF').toUpperCase(), isClosed = isFinalClosedStatus(st), isDone = st === 'SELESAI';
     const est = Number(p.Est_Anggaran_Rp || 0), real = Number(p.Realisasi_Rp || 0), pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
 
-    // Hitung total SPS & LKB yang terhubung ke project ini
+    // Hitung total SPS (kecuali VOID) & LKB yang terhubung ke project ini
     const prjIdUp = String(p.ID_Project || '').toUpperCase();
-    const spsItems = (DASH?.spsList || []).filter(s => String(s.ID_Project || '').toUpperCase() === prjIdUp);
+    const spsItems = (DASH?.spsList || []).filter(s => String(s.ID_Project || '').toUpperCase() === prjIdUp && String(s.Status || '').toUpperCase() !== 'VOID');
     const spsTotal = spsItems.reduce((sum, s) => sum + Number(s.Est_Nilai_Rp || 0), 0);
     const lkbCount = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === prjIdUp).length;
 
@@ -1168,7 +1270,7 @@ function openDetailProject(id_project) {
   const docs = String(p.Dokumen_Wajib || '').split(',').map(s => s.trim()).filter(Boolean);
   const realList = (DASH?.trxHistory || []).filter(t => String(t.ID_Rumah_Ref || '').toUpperCase() === id_project.toUpperCase() && t.Tipe === 'KELUAR');
   const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
-  const spsList = (DASH?.spsList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
+  const spsList = (DASH?.spsList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase() && String(x.Status || '').toUpperCase() !== 'VOID');
   const spsTotal = spsList.reduce((sum, x) => sum + Number(x.Est_Nilai_Rp || 0), 0);
   const totalCapaian = Number(p.Realisasi_Rp || 0) + spsTotal;
 
@@ -1184,7 +1286,7 @@ function openDetailProject(id_project) {
     <div class="mb-3"><strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}</div>
     <div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>
     
-    <div class="mb-3">
+    <div class="mb-3 mt-3">
     <strong class="small d-block mb-1">Sumbangan Barang / Jasa (SPS): ${spsList.length} item — Total <span class="text-success">${rp(spsTotal)}</span></strong>
     <div class="small text-muted mb-1">Total Capaian Project (Realisasi Kas + SPS): <strong class="text-primary">${rp(totalCapaian)}</strong></div>
     ${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)} ${x.ID_LKB_Ref ? `<span class="badge bg-info-subtle text-info">${x.ID_LKB_Ref}</span>` : ''} ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="ms-1">[Foto]</a>` : ''}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}
