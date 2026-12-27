@@ -3000,3 +3000,189 @@ renderAdminDashboard = function() {
   ensureKasMasukCard();
   syncKasMasukRBAC();
 };
+
+// =========================================================================
+// PATCH v17.6 — STATUS FINAL (REJECT/VOID/CANCEL): BADGE MERAH & LOCK AKSI
+// =========================================================================
+
+function isFinalClosedStatus(st) {
+  return ['REJECTED', 'DITOLAK', 'VOID', 'DIBATALKAN', 'CANCELLED'].includes(String(st || '').toUpperCase());
+}
+
+function getStatusBadgeClass(st) {
+  const s = String(st || '').toUpperCase();
+  if (isFinalClosedStatus(s)) return 'bg-danger text-white';
+  if (s === 'APPROVED' || s === 'SELESAI' || s === 'LUNAS') return 'bg-success text-white';
+  if (s === 'PENDING' || s === 'PENDING_SEKRETARIS' || s === 'PROSES') return 'bg-warning text-dark';
+  return 'bg-info-subtle text-info';
+}
+
+// 1. Riwayat Pembayaran Warga (Badge merah + hilangkan tombol Batalkan/Kwitansi jika final)
+renderWTrxList = function() {
+  const stFilter = document.getElementById('fWTrxStatus')?.value || 'ALL';
+  const q = (document.getElementById('fWTrxCari')?.value || '').toLowerCase();
+  const trx = (DASH?.myTrx || []).filter(t => {
+    const matchSt = stFilter === 'ALL' || String(t.Status_Verif || '').toUpperCase() === stFilter;
+    const matchQ = !q || String(t.Tanggal || '').toLowerCase().includes(q) || String(t.Keterangan || '').toLowerCase().includes(q) || String(t.Mode_Ref || '').toLowerCase().includes(q);
+    return matchSt && matchQ;
+  });
+  setHtml('listWTrx', trx.length ? trx.slice().reverse().map(t => {
+    const st = String(t.Status_Verif || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="fw-bold">${t.Mode_Ref} • ${rp(t.Nominal_Rp)}</div>
+        <div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.Keterangan || '-'}</div>
+      </div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span>
+        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', false)"><i class="bi bi-eye me-1"></i>Preview</button>
+        ${st === 'APPROVED' ? `<button class="btn btn-sm btn-outline-success rounded-pill" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Kwitansi</button>` : ''}
+        ${(!isClosed && st === 'PENDING') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTrx('${t.ID_Transaksi}')">Batalkan</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Tidak ada riwayat pembayaran yang cocok.</div>');
+};
+
+// 2. Riwayat Hasil Verifikasi Admin (Badge merah semua status reject/void/dibatalkan)
+renderVerifHistoryList = function() {
+  const stF = document.getElementById('fVerifHistStatus')?.value || 'ALL';
+  const raw = (DASH?.verifHistory && DASH.verifHistory.length) ? DASH.verifHistory : (DASH?.trxHistory || []);
+  const list = raw.filter(t => stF === 'ALL' || String(t.Status_Verif || '').toUpperCase() === stF);
+
+  setHtml('listVerifHistory', list.length ? list.map(t => {
+    const st = String(t.Status_Verif || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    const alasan = isClosed ? extractTrxReason(t) : '';
+    return `<div class="list-item-card py-2 px-3 mb-2">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+          <div class="fw-bold small">${t.ID_Rumah_Ref || '-'} (${t.RT || '-'}) • <span class="badge bg-${t.Mode_Ref === 'HIPAM' ? 'info' : 'primary'} rounded-pill">${t.Mode_Ref || '-'}</span> <span class="badge ${getStatusBadgeClass(st)} rounded-pill ms-1">${st}</span></div>
+          <div class="text-muted" style="font-size:12px;">${t.ID_Transaksi} • ${fmtTgl(t.Tanggal)} • ${t.Metode || '-'}</div>
+          ${alasan ? `<div class="small text-danger mt-1"><i class="bi bi-info-circle me-1"></i>${alasan}</div>` : ''}
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="fw-bold small">${rp(t.Nominal_Rp)}</span>
+          <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye me-1"></i>Preview</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada riwayat verifikasi untuk filter ini.</div>');
+};
+
+// 3. Riwayat Kas Admin (Hilangkan tombol Void jika status sudah final)
+const _origRenderAdminTrxHistory_v176 = typeof renderAdminTrxHistory === 'function' ? renderAdminTrxHistory : null;
+renderAdminTrxHistory = function() {
+  const tipeF = document.getElementById('fAKasTipe')?.value || 'ALL';
+  const ccF = document.getElementById('fAKasCC')?.value || 'ALL';
+  const metF = document.getElementById('fAKasMetode')?.value || 'ALL';
+  const q = (document.getElementById('fAKasCari')?.value || '').toLowerCase();
+
+  const filtered = (DASH.trxHistory || []).filter(t => {
+    const matchTipe = tipeF === 'ALL' || String(t.Tipe || '').toUpperCase() === tipeF;
+    const matchCC = ccF === 'ALL' || String(t.ID_CC || '').toUpperCase() === ccF;
+    const matchMet = metF === 'ALL' || String(t.Metode || '').toUpperCase() === metF;
+    const matchQ = !q ||
+      String(t.ID_Rumah_Ref || '').toLowerCase().includes(q) ||
+      String(t.Keterangan || '').toLowerCase().includes(q) ||
+      String(t.ID_Transaksi || '').toLowerCase().includes(q) ||
+      String(t.Mode_Ref || '').toLowerCase().includes(q);
+    return matchTipe && matchCC && matchMet && matchQ;
+  });
+
+  const list = filtered.slice(0, 60);
+  setHtml('listTrxHistory', list.length ? list.map(t => {
+    const st = String(t.Status_Verif || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    return `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+      <div>
+        <div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref} ${isClosed ? `<span class="badge bg-danger rounded-pill ms-1">${st}</span>` : ''}</div>
+        <div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.Metode || '-'} • ${t.ID_Transaksi}</div>
+      </div>
+      <div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2">
+        <span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button>
+          ${!isClosed ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Tidak ada riwayat kas yang cocok.</div>');
+};
+
+// 4. Tiket & Update Data Admin (Badge merah + hilangkan tombol Setujui/Tolak/Update jika final)
+renderAdminTiket = function() {
+  const f = document.getElementById('fUpdStatus')?.value || 'ALL';
+  const jF = document.getElementById('fATiketJenis')?.value || 'ALL';
+  const q = (document.getElementById('fATiketCari')?.value || '').toLowerCase();
+
+  const list = (DASH.tiketList || []).filter(k => {
+    const matchSt = f === 'ALL' || String(k.Status || '').toUpperCase() === f;
+    const jn = String(k.Jenis || '').toUpperCase();
+    const matchJn = jF === 'ALL' || jn === jF || (jF === 'LAPOR_TAMU' && jn === 'TAMU');
+    const matchQ = !q ||
+      String(k.ID_Rumah || '').toLowerCase().includes(q) ||
+      String(k.Judul_Keperluan || '').toLowerCase().includes(q) ||
+      String(k.ID_Tiket || '').toLowerCase().includes(q);
+    return matchSt && matchJn && matchQ;
+  }).slice().reverse();
+
+  setHtml('listATiket', list.length ? list.map(k => {
+    const st = String(k.Status || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    let actionBtns = `<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>`;
+    if (!isClosed) {
+      if (k.Jenis === 'UPDATE_DATA' && st === 'PENDING_SEKRETARIS') {
+        actionBtns += `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>`;
+      } else if (st !== 'APPROVED' && st !== 'SELESAI') {
+        actionBtns += `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`;
+      }
+    }
+    return `<div class="list-item-card">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+          <div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div>
+          <div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+          <span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span>
+          ${actionBtns}
+        </div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Tidak ada data tiket yang cocok.</div>');
+};
+
+// 5. Riwayat Tiket & Edit Data Warga (Badge merah + hilangkan tombol Batalkan jika final)
+const _origRenderWargaDashboard_v176 = typeof renderWargaDashboard === 'function' ? renderWargaDashboard : null;
+renderWargaDashboard = function() {
+  if (_origRenderWargaDashboard_v176) _origRenderWargaDashboard_v176();
+
+  const tkt = DASH?.myTiket || [];
+  setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => {
+    const st = String(k.Status || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}</div></div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span>
+        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>
+        ${(!isClosed && (st === 'BARU' || st === 'PENDING_SEKRETARIS')) ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+
+  const upd = DASH?.myUpdateData || [];
+  setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => {
+    const st = String(u.Status || '').toUpperCase();
+    const isClosed = isFinalClosedStatus(st);
+    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(u.Tanggal)} • ${u.Catatan_Pengurus || '-'}</div></div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span>
+        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>
+        ${(!isClosed && st === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
+};
