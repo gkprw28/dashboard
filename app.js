@@ -1,6 +1,6 @@
 /**
 - FRONTEND APP — GRAND KENCANA Purwosari (RW 28)
-- Versi: v18.0 (Consolidated: Base + v16.6–v17.9 + Auto Load More 10 Row)
+- Versi: v18.1 (Consolidated + Auto Load More + Patch Ringkasan Tarif di Atas, Tier HIPAM Bertingkat, Preferensi Admin & SuperAdmin)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -30,6 +30,13 @@ const DOC_LABELS_V177 = {
 };
 
 let HIPAM_SIM_TIERS = [
+  { max_m3: 10, tarif: 2000 },
+  { max_m3: 20, tarif: 2500 },
+  { max_m3: 30, tarif: 3500 },
+  { max_m3: null, tarif: 5000 }
+];
+
+let ADMIN_HIPAM_TIERS = [
   { max_m3: 10, tarif: 2000 },
   { max_m3: 20, tarif: 2500 },
   { max_m3: 30, tarif: 3500 },
@@ -185,7 +192,6 @@ function applyLoadMoreToId(id) {
     ctrl.className = 'lm-controls d-flex justify-content-center align-items-center flex-wrap gap-2 mt-2 mb-1';
     host.insertAdjacentElement('afterend', ctrl);
   } else if (ctrl.previousElementSibling !== host) {
-    // Pastikan posisi kontrol tetap menempel tepat setelah host jika container di-render ulang
     host.insertAdjacentElement('afterend', ctrl);
   }
 
@@ -193,8 +199,6 @@ function applyLoadMoreToId(id) {
   const sisa = total - shown;
   const stateKey = `${shown}|${total}|${sisa}`;
 
-  // GUARD PENTING: Jangan tulis ulang innerHTML jika state tidak berubah
-  // (mencegah node tombol ter-detach saat mousedown/mouseup di desktop PC)
   if (ctrl.dataset.lmState === stateKey) return;
   ctrl.dataset.lmState = stateKey;
 
@@ -215,7 +219,6 @@ function applyLoadMoreToId(id) {
   }
 }
 
-// Single source of truth: Event delegation saja (tanpa inline onclick -> anti double-trigger)
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.lm-controls [data-lm-action]');
   if (!btn) return;
@@ -229,7 +232,7 @@ document.addEventListener('click', (e) => {
   if (act === 'step') loadMoreStep(id);
   else if (act === 'all') loadMoreAll(id);
   else if (act === 'reset') loadMoreReset(id);
-}, true); // capture phase agar lebih kebal terhadap handler lain
+}, true);
 
 function applyAllLoadMore() {
   if (_lmApplying) return;
@@ -264,7 +267,6 @@ function loadMoreReset(id) {
   let timer = null;
   const obs = new MutationObserver((mutations) => {
     if (_lmApplying) return;
-    // Abaikan mutasi yang terjadi di dalam .lm-controls sendiri
     const isOnlyCtrl = mutations.every(m => m.target?.closest?.('.lm-controls'));
     if (isOnlyCtrl) return;
 
@@ -1161,11 +1163,9 @@ function ensureRekapHipamCard() {
   const canSeeRT = f.isSuper || f.isBend || f.isRT || f.isRW;
   const canSeeHipam = f.isSuper || f.isHipam || f.isRT || f.isRW;
 
-  // Atur visibilitas Card Rekap Iuran RT sesuai RBAC
   const cardRT = document.getElementById('tblRekapWarga')?.closest('.card-app');
   if (cardRT) cardRT.classList.toggle('hidden', !canSeeRT);
 
-  // Buat Card Rekap HIPAM jika belum ada
   let cardHipam = document.getElementById('boxRekapHipam');
   if (!cardHipam) {
     cardHipam = document.createElement('div');
@@ -1619,26 +1619,212 @@ async function promptTutupProject(id_project, nama, est, real) {
   Swal.fire(r.ok ? 'Berhasil' : 'Gagal', r.msg, r.ok ? 'success' : 'error'); if (r.ok) loadDashboard();
 }
 
-// ==================== PENGATURAN ADMIN ====================
+// ==================== PENGATURAN ADMIN (v18.1 PATCHED) ====================
 function ensurePengaturanListsUI() {
-  const tab = document.getElementById('tabAPengaturan'); if (!tab) return;
+  const tab = document.getElementById('tabAPengaturan');
+  if (!tab) return;
+
+  // 1. Ringkasan Tarif Aktif -> taruh PALING ATAS tab Pengaturan
+  let boxTarif = document.getElementById('boxRiwayatTarifAdmin');
+  if (!boxTarif) {
+    boxTarif = document.createElement('div');
+    boxTarif.id = 'boxRiwayatTarifAdmin';
+    boxTarif.className = 'card-app mb-3';
+    boxTarif.innerHTML = `
+      <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-bold"><i class="bi bi-tags-fill me-2 text-success"></i>Ringkasan Tarif Aktif Saat Ini</span>
+        <span class="badge bg-success-subtle text-success rounded-pill">Berlaku Sekarang</span>
+      </div>
+      <div class="card-app-body" id="bodyAdminTarifAktif"></div>`;
+    tab.insertBefore(boxTarif, tab.firstChild);
+  } else if (tab.firstElementChild !== boxTarif) {
+    tab.insertBefore(boxTarif, tab.firstChild);
+  }
+
+  // 2. Inject Editor Tier HIPAM Bertingkat ke dalam boxTarifHipam
+  const formHipam = document.querySelector('#boxTarifHipam form');
+  if (formHipam && !document.getElementById('wrapAdminHipamTiers')) {
+    const tierWrap = document.createElement('div');
+    tierWrap.id = 'wrapAdminHipamTiers';
+    tierWrap.className = 'col-12';
+    tierWrap.innerHTML = `
+      <div class="p-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="small fw-bold"><i class="bi bi-layers me-1 text-info"></i>Skema Tier HIPAM Bertingkat</span>
+          <button type="button" class="btn btn-sm btn-outline-info rounded-pill py-0 px-3" onclick="addAdminHipamTier()">
+            <i class="bi bi-plus-lg me-1"></i>Tambah Tier
+          </button>
+        </div>
+        <div id="listAdminHipamTiers" class="vstack gap-2"></div>
+        <div class="form-text small">Kosongkan batas m³ pada tier terakhir untuk artinya "&gt; tier sebelumnya (tanpa batas)".</div>
+      </div>`;
+    const btnCol = formHipam.querySelector('button[type="submit"]')?.closest('.col-12, .col-md-12') || formHipam.querySelector('button[type="submit"]')?.parentElement;
+    btnCol ? formHipam.insertBefore(tierWrap, btnCol) : formHipam.appendChild(tierWrap);
+  }
+
+  // 3. Daftar Pengumuman Aktif
   if (!document.getElementById('boxListPengumumanAdmin')) {
-    const div = document.createElement('div'); div.id = 'boxListPengumumanAdmin'; div.className = 'card-app';
-    div.innerHTML = `<div class="card-app-header"><span class="fw-bold"><i class="bi bi-megaphone me-2 text-primary"></i>Daftar Pengumuman Aktif</span></div><div class="card-app-body" id="listAdminPengumuman"></div>`;
+    const div = document.createElement('div');
+    div.id = 'boxListPengumumanAdmin';
+    div.className = 'card-app mt-3';
+    div.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-megaphone me-2 text-primary"></i>Daftar Pengumuman Aktif</span></div>
+      <div class="card-app-body" id="listAdminPengumuman"></div>`;
     tab.appendChild(div);
   }
-  if (!document.getElementById('boxRiwayatTarifAdmin')) {
-    const div = document.createElement('div'); div.id = 'boxRiwayatTarifAdmin'; div.className = 'card-app';
-    div.innerHTML = `<div class="card-app-header"><span class="fw-bold"><i class="bi bi-tags me-2 text-success"></i>Ringkasan Tarif Aktif Saat Ini</span></div><div class="card-app-body" id="bodyAdminTarifAktif"></div>`;
+
+  // 4. Card Preferensi Admin (semua role admin)
+  if (!document.getElementById('boxPreferensiAdmin')) {
+    const div = document.createElement('div');
+    div.id = 'boxPreferensiAdmin';
+    div.className = 'card-app mt-3';
+    div.innerHTML = `
+      <div class="card-app-header"><span class="fw-bold"><i class="bi bi-sliders2 me-2 text-secondary"></i>Preferensi Admin</span></div>
+      <div class="card-app-body">
+        <form onsubmit="handleSavePreferensiAdmin(event)" class="row g-2">
+          <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold mb-1">Nama Tampilan</label>
+            <input type="text" class="form-control form-control-sm" id="prefNama" value="${SESSION?.nama || ''}" required />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold mb-1">No. WA Kontak</label>
+            <input type="text" class="form-control form-control-sm" id="prefWa" value="${SESSION?.no_hp || ''}" placeholder="62812..." />
+          </div>
+          <div class="col-12 col-md-4 d-flex align-items-end">
+            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-4 w-100">
+              <i class="bi bi-save me-1"></i>Simpan Preferensi
+            </button>
+          </div>
+        </form>
+      </div>`;
     tab.appendChild(div);
   }
+
+  // 5. Panel SuperAdmin (khusus SUPERADMIN)
+  const f = getAdminRoleFlags();
+  let boxSuper = document.getElementById('boxSuperAdminPanel');
+  if (f.isSuper && !boxSuper) {
+    boxSuper = document.createElement('div');
+    boxSuper.id = 'boxSuperAdminPanel';
+    boxSuper.className = 'card-app mt-3 border-danger-subtle';
+    boxSuper.innerHTML = `
+      <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-bold text-danger"><i class="bi bi-shield-lock-fill me-2"></i>Panel SuperAdmin</span>
+        <span class="badge bg-danger rounded-pill">Restricted</span>
+      </div>
+      <div class="card-app-body">
+        <div class="row g-2 mb-3 small">
+          <div class="col-6 col-md-4">
+            <div class="p-2 px-3 bg-light rounded-3 border">
+              <div class="text-muted">Versi Frontend</div>
+              <div class="fw-bold">v18.1</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4">
+            <div class="p-2 px-3 bg-light rounded-3 border">
+              <div class="text-muted">Role Login</div>
+              <div class="fw-bold">${SESSION?.role || '-'}</div>
+            </div>
+          </div>
+          <div class="col-12 col-md-4">
+            <div class="p-2 px-3 bg-light rounded-3 border">
+              <div class="text-muted">Akses Admin URL</div>
+              <div class="fw-bold">${IS_ADMIN_URL ? 'Aktif' : 'Nonaktif'}</div>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" onclick="loadDashboard()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh Data Sistem
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="if(confirm('Bersihkan sesi lokal & login ulang?')){logout();}">
+            <i class="bi bi-box-arrow-right me-1"></i>Reset Sesi Lokal
+          </button>
+        </div>
+      </div>`;
+    tab.appendChild(boxSuper);
+  } else if (boxSuper) {
+    boxSuper.classList.toggle('hidden', !f.isSuper);
+  }
+}
+
+function renderAdminHipamTiers() {
+  const wrap = document.getElementById('listAdminHipamTiers');
+  if (!wrap) return;
+  wrap.innerHTML = ADMIN_HIPAM_TIERS.map((t, idx) => `
+    <div class="row g-2 align-items-center bg-white border rounded-2 p-2 mx-0">
+      <div class="col-10 col-sm-2 small fw-bold">Tier ${idx + 1}</div>
+      <div class="col-2 col-sm-1 text-end order-sm-last">
+        ${ADMIN_HIPAM_TIERS.length > 1 ? `<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeAdminHipamTier(${idx})"><i class="bi bi-trash"></i></button>` : ''}
+      </div>
+      <div class="col-6 col-sm-4">
+        <input type="number" class="form-control form-control-sm" placeholder="Batas m³ (kosong = ∞)" value="${t.max_m3 === null || t.max_m3 === undefined ? '' : t.max_m3}" oninput="updateAdminHipamTier(${idx}, 'max_m3', this.value)" />
+      </div>
+      <div class="col-6 col-sm-5">
+        <input type="number" class="form-control form-control-sm" placeholder="Tarif / m³ (Rp)" value="${t.tarif || 0}" oninput="updateAdminHipamTier(${idx}, 'tarif', this.value)" />
+      </div>
+    </div>`).join('');
+}
+
+function addAdminHipamTier() {
+  const last = ADMIN_HIPAM_TIERS[ADMIN_HIPAM_TIERS.length - 1];
+  ADMIN_HIPAM_TIERS.push({
+    max_m3: (last && last.max_m3 !== null ? Number(last.max_m3) : 30) + 10,
+    tarif: (last ? Number(last.tarif || 0) : 2000) + 1000
+  });
+  renderAdminHipamTiers();
+}
+
+function removeAdminHipamTier(idx) {
+  if (ADMIN_HIPAM_TIERS.length <= 1) return;
+  ADMIN_HIPAM_TIERS.splice(idx, 1);
+  renderAdminHipamTiers();
+}
+
+function updateAdminHipamTier(idx, key, val) {
+  if (!ADMIN_HIPAM_TIERS[idx]) return;
+  ADMIN_HIPAM_TIERS[idx][key] = key === 'max_m3' ? (val === '' ? null : Number(val)) : Number(val || 0);
 }
 
 function renderAdminPengaturanLists() {
   const f = getAdminRoleFlags(), canDel = f.isSuper || f.isSek || f.isRT || f.isRW;
   setHtml('listAdminPengumuman', (DASH?.pengumuman || []).length ? DASH.pengumuman.map(p => `<div class="list-item-card py-2 px-3 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold small">${p.Judul} <span class="badge bg-primary-subtle text-primary rounded-pill ms-1">${p.Kategori || 'INFO'}</span></div><div class="text-muted" style="font-size:12px;">${fmtTgl(p.Tanggal)} • Berlaku s/d ${fmtTgl(p.Berlaku_Sampai)}</div></div>${canDel ? `<button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="nonaktifkanPengumuman('${p.ID}','${String(p.Judul || '').replace(/'/g, "\\'")}')"><i class="bi bi-trash me-1"></i>Nonaktifkan</button>` : ''}</div>`).join('') : '<div class="text-muted small">Tidak ada pengumuman aktif saat ini.</div>');
+
   const tr = DASH?.activeTarif || {};
-  setHtml('bodyAdminTarifAktif', `<div class="row g-2"><div class="col-12 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Iuran RT Aktif</div><div class="fs-5 fw-bold text-primary">${rp(tr.iuran_rt || 0)}</div></div></div><div class="col-6 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Beban HIPAM</div><div class="fs-5 fw-bold text-info">${rp(tr.hipam_beban || 0)}</div></div></div><div class="col-6 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Tarif HIPAM / m³</div><div class="fs-5 fw-bold text-info">${rp(tr.hipam_per_m3 || 0)}</div></div></div></div>`);
+  if (Array.isArray(tr.hipam_tiers) && tr.hipam_tiers.length) {
+    ADMIN_HIPAM_TIERS = tr.hipam_tiers.map(t => ({
+      max_m3: (t.max_m3 === null || t.max_m3 === '' || t.max_m3 === undefined) ? null : Number(t.max_m3),
+      tarif: Number(t.tarif || 0)
+    }));
+  }
+  renderAdminHipamTiers();
+
+  const tierBadges = ADMIN_HIPAM_TIERS.map((t, i) => {
+    const prev = i === 0 ? 0 : (ADMIN_HIPAM_TIERS[i - 1].max_m3 || 0);
+    const range = t.max_m3 === null ? `&gt; ${prev} m³` : `${prev === 0 ? 0 : prev + 1}–${t.max_m3} m³`;
+    return `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill me-1 mb-1">Tier ${i + 1} (${range}): ${rp(t.tarif)}/m³</span>`;
+  }).join('');
+
+  setHtml('bodyAdminTarifAktif', `
+    <div class="row g-2 mb-2">
+      <div class="col-12 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Iuran RT Aktif</div><div class="fs-5 fw-bold text-primary">${rp(tr.iuran_rt || 0)}</div></div></div>
+      <div class="col-6 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Beban HIPAM</div><div class="fs-5 fw-bold text-info">${rp(tr.biaya_beban_rp || tr.hipam_beban || 0)}</div></div></div>
+      <div class="col-6 col-sm-4"><div class="p-3 bg-light rounded-3 border"><div class="small text-muted">Tarif Dasar / m³</div><div class="fs-5 fw-bold text-info">${rp(tr.hipam_per_m3 || 0)}</div></div></div>
+    </div>
+    <div class="small text-muted mb-1 fw-semibold">Tier HIPAM Aktif:</div>
+    <div class="d-flex flex-wrap">${tierBadges}</div>`);
+}
+
+async function handleSavePreferensiAdmin(e) {
+  e.preventDefault();
+  const nama = document.getElementById('prefNama')?.value.trim();
+  const no_hp = document.getElementById('prefWa')?.value.trim();
+  const res = await api({ action: 'updatePreferensiAdmin', id_admin: SESSION.id_admin, nama, no_hp }, 'Menyimpan Preferensi...', 'Memperbarui profil admin.', true);
+  if (res.ok) {
+    saveSession({ ...SESSION, nama: nama || SESSION.nama, no_hp: no_hp || '' });
+    setText('badgeUserRole', `${SESSION.role} • ${SESSION.nama}`);
+  }
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
 }
 
 async function nonaktifkanPengumuman(id, judul) {
@@ -1840,8 +2026,17 @@ async function handleUpdateTarif(e) {
 
 async function handleUpdateTarifHipam(e) {
   e.preventDefault();
-  const res = await api({ action: 'updateMasterTarifHipam', id_admin: SESSION.id_admin, biaya_beban_rp: document.getElementById('thBeban').value, tarif_per_m3_rp: document.getElementById('thPerM3').value, berlaku_mulai: document.getElementById('thMulai').value, keterangan: document.getElementById('thKet').value }, 'Memperbarui Tarif HIPAM...', 'Mohon tunggu sebentar.', true);
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error'); if (res.ok) { e.target.reset(); loadDashboard(); }
+  const res = await api({
+    action: 'updateMasterTarifHipam',
+    id_admin: SESSION.id_admin,
+    biaya_beban_rp: document.getElementById('thBeban').value,
+    tarif_per_m3_rp: document.getElementById('thPerM3').value,
+    hipam_tiers: JSON.stringify(ADMIN_HIPAM_TIERS),
+    berlaku_mulai: document.getElementById('thMulai').value,
+    keterangan: document.getElementById('thKet').value
+  }, 'Memperbarui Tarif HIPAM...', 'Menyimpan skema tier bertingkat.', true);
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 
 async function handleSubmitPengumuman(e) {
