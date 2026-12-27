@@ -1,6 +1,6 @@
 /**
  * FRONTEND APP — GRAND KENCANA T1 (RW 28)
- * Versi: v16.7 (Full Base + UX Warga: Credit ByU, WA Pre-filled, Mutasi Kas Masked, Project RW, Jadwal Komplek, Multi-Bulan, Preview Bukti, Stepper, Badge Dot, Share WA) (Kontak Penting dari Pengaturan_Admin) (Universal Embedded Preview + 5 Fitur Warga: Rek/QRIS Copy, Kwitansi Digital, Kontak WA, Filter Riwayat, Banner Pending)
+ * Versi: v16.8 (Full Base + UX Warga: Credit ByU, WA Pre-filled, Mutasi Kas Masked, Project RW, Jadwal Komplek, Multi-Bulan, Preview Bukti, Stepper, Badge Dot, Share WA) (Kontak Penting dari Pengaturan_Admin) (Universal Embedded Preview + 5 Fitur Warga: Rek/QRIS Copy, Kwitansi Digital, Kontak WA, Filter Riwayat, Banner Pending)
  */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJmhbUi3qHbppB1MORJXS1PCxrlVxjLMvOVc5FbDR_VWubh2TLKsU4GP1bFPHe9PniOg/exec';
@@ -1822,17 +1822,17 @@ function renderKalkulatorHipamWarga() {
   const defaultM3 = lastM ? Number(lastM.Pemakaian_M3 || 15) : 15;
 
   box.innerHTML = `
-    <div class="card-app-header" style="cursor:pointer;" onclick="document.getElementById('bodyKalkulatorHipam').classList.toggle('hidden')">
-      <span class="fw-bold"><i class="bi bi-calculator-fill text-info me-2"></i>Kalkulator Simulasi HIPAM (Tarif Bertingkat)</span>
-      <span class="small text-muted">Klik buka/tutup <i class="bi bi-chevron-down"></i></span>
+    <div class="card-app-header d-flex justify-content-between align-items-center flex-wrap gap-2" style="cursor:pointer;" onclick="document.getElementById('bodyKalkulatorHipam').classList.toggle('hidden')">
+      <span class="fw-bold"><i class="bi bi-calculator-fill text-info me-2"></i>Kalkulator Simulasi HIPAM <span class="badge bg-info-subtle text-info rounded-pill ms-1 fw-normal" style="font-size:11px;">Bertingkat</span></span>
+      <span class="small text-muted text-nowrap">Buka/tutup <i class="bi bi-chevron-down"></i></span>
     </div>
     <div class="card-app-body" id="bodyKalkulatorHipam">
       <div class="row g-2 mb-3">
-        <div class="col-6 col-md-4">
+        <div class="col-12 col-sm-6 col-md-4">
           <label class="form-label small fw-semibold mb-1">Pemakaian Air (m³)</label>
           <input type="number" min="0" step="1" id="simHipamM3" class="form-control form-control-sm fw-bold" value="${defaultM3}" oninput="updateSimulasiHipamUI()" />
         </div>
-        <div class="col-6 col-md-4">
+        <div class="col-12 col-sm-6 col-md-4">
           <label class="form-label small fw-semibold mb-1">Biaya Beban (Rp)</label>
           <input type="number" min="0" step="500" id="simHipamBeban" class="form-control form-control-sm" value="${defaultBeban}" oninput="updateSimulasiHipamUI()" />
         </div>
@@ -1843,34 +1843,44 @@ function renderKalkulatorHipamWarga() {
         </div>
       </div>
 
-      <div id="wrapEditTierHipam" class="hidden mb-3 p-2 bg-light rounded-3 border">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="small fw-bold">Konfigurasi Simulasi Tier (tidak mengubah tarif server)</span>
+      <div id="wrapEditTierHipam" class="hidden mb-3 p-2 p-sm-3 bg-light rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="small fw-bold">Konfigurasi Simulasi Tier <span class="fw-normal text-muted">(hanya simulasi)</span></span>
           <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="addSimTierHipam()">+ Tambah Tier</button>
         </div>
         <div id="listSimTierInputs"></div>
       </div>
 
-      <div class="table-responsive">
+      <!-- Mobile Card View (< 576px) -->
+      <div class="d-sm-none mb-2" id="mobileSimHipam"></div>
+
+      <!-- Tablet / Desktop Table View (>= 576px) -->
+      <div class="table-responsive d-none d-sm-block">
         <table class="table table-sm table-bordered align-middle mb-2 small">
           <thead class="table-light">
             <tr>
-              <th>Komponen</th>
-              <th class="text-center">Range</th>
-              <th class="text-center">Pakai</th>
-              <th class="text-end">Tarif / m³</th>
-              <th class="text-end">Subtotal</th>
+              <th class="text-nowrap">Komponen</th>
+              <th class="text-center text-nowrap">Range</th>
+              <th class="text-center text-nowrap">Pakai</th>
+              <th class="text-end text-nowrap">Tarif / m³</th>
+              <th class="text-end text-nowrap">Subtotal</th>
             </tr>
           </thead>
           <tbody id="tbodySimHipam"></tbody>
           <tfoot class="table-light">
             <tr>
               <th colspan="4" class="text-start">Estimasi Total Tagihan HIPAM</th>
-              <th class="text-end text-primary fs-6" id="simHipamTotal">Rp 0</th>
+              <th class="text-end text-primary fs-6 text-nowrap" id="simHipamTotal">Rp 0</th>
             </tr>
           </tfoot>
         </table>
       </div>
+
+      <div class="d-sm-none p-2 px-3 bg-primary-subtle rounded-3 d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-bold text-primary-emphasis">Estimasi Total</span>
+        <span class="fw-bold text-primary fs-6" id="simHipamTotalMobile">Rp 0</span>
+      </div>
+
       <div class="small text-muted">
         <i class="bi bi-info-circle me-1"></i>Rumus: <strong>Beban + (Tarif₁ × m³ tier 1) + (Tarif₂ × m³ tier 2) + ... + (Tarifₓ × m³ tier x)</strong>.
       </div>
@@ -1891,16 +1901,20 @@ function renderSimTierInputs() {
   if (!wrap) return;
   const tiers = getActiveHipamTiers();
   wrap.innerHTML = tiers.map((t, idx) => `
-    <div class="row g-2 align-items-center mb-1">
-      <div class="col-3 small fw-semibold">Tier ${idx + 1}</div>
-      <div class="col-4">
-        <input type="number" class="form-control form-control-sm" placeholder="Batas m³ (kosong=∞)" value="${t.max_m3 === null ? '' : t.max_m3}" oninput="updateSimTierVal(${idx}, 'max_m3', this.value)" />
-      </div>
-      <div class="col-4">
-        <input type="number" class="form-control form-control-sm" placeholder="Tarif/m³" value="${t.tarif}" oninput="updateSimTierVal(${idx}, 'tarif', this.value)" />
-      </div>
-      <div class="col-1 text-end">
-        ${tiers.length > 1 ? `<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeSimTierHipam(${idx})"><i class="bi bi-trash"></i></button>` : ''}
+    <div class="border rounded-2 bg-white p-2 mb-2">
+      <div class="row g-2 align-items-center">
+        <div class="col-10 col-sm-3 small fw-semibold">Tier ${idx + 1}</div>
+        <div class="col-2 col-sm-1 text-end order-sm-last">
+          ${tiers.length > 1 ? `<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeSimTierHipam(${idx})" title="Hapus tier"><i class="bi bi-trash"></i></button>` : ''}
+        </div>
+        <div class="col-6 col-sm-4">
+          <label class="form-label text-muted mb-0 d-sm-none" style="font-size:10px;">Batas m³ (kosong=∞)</label>
+          <input type="number" class="form-control form-control-sm" placeholder="Batas m³ (∞)" value="${t.max_m3 === null ? '' : t.max_m3}" oninput="updateSimTierVal(${idx}, 'max_m3', this.value)" />
+        </div>
+        <div class="col-6 col-sm-4">
+          <label class="form-label text-muted mb-0 d-sm-none" style="font-size:10px;">Tarif / m³ (Rp)</label>
+          <input type="number" class="form-control form-control-sm" placeholder="Tarif / m³" value="${t.tarif}" oninput="updateSimTierVal(${idx}, 'tarif', this.value)" />
+        </div>
       </div>
     </div>
   `).join('');
@@ -1936,29 +1950,53 @@ function updateSimulasiHipamUI() {
   const beban = getHipamSimBeban();
   const res = hitungHipamBertingkat(m3, beban, getActiveHipamTiers());
 
+  // Update table (tablet/desktop)
   const tbody = document.getElementById('tbodySimHipam');
   if (tbody) {
     let rows = `
       <tr>
-        <td class="fw-semibold">Biaya Beban</td>
-        <td class="text-center text-muted">Tetap</td>
+        <td class="fw-semibold text-nowrap">Biaya Beban</td>
+        <td class="text-center text-muted text-nowrap">Tetap</td>
         <td class="text-center">-</td>
         <td class="text-end">-</td>
-        <td class="text-end fw-semibold">${rp(res.beban)}</td>
+        <td class="text-end fw-semibold text-nowrap">${rp(res.beban)}</td>
       </tr>
     `;
     rows += res.rincian.map(r => `
       <tr class="${r.pakai > 0 ? '' : 'text-muted opacity-50'}">
-        <td>Tier ${r.tier}</td>
-        <td class="text-center">${r.range}</td>
-        <td class="text-center fw-bold">${r.pakai} m³</td>
-        <td class="text-end">${rp(r.tarif)}</td>
-        <td class="text-end fw-semibold">${rp(r.subtotal)}</td>
+        <td class="text-nowrap">Tier ${r.tier}</td>
+        <td class="text-center text-nowrap">${r.range}</td>
+        <td class="text-center fw-bold text-nowrap">${r.pakai} m³</td>
+        <td class="text-end text-nowrap">${rp(r.tarif)}</td>
+        <td class="text-end fw-semibold text-nowrap">${rp(r.subtotal)}</td>
       </tr>
     `).join('');
     tbody.innerHTML = rows;
   }
+
+  // Update card list (mobile)
+  const mWrap = document.getElementById('mobileSimHipam');
+  if (mWrap) {
+    let cards = `
+      <div class="d-flex justify-content-between align-items-center p-2 border rounded-2 bg-light mb-1 small">
+        <div><span class="fw-semibold">Biaya Beban</span> <span class="text-muted">(Tetap)</span></div>
+        <div class="fw-bold">${rp(res.beban)}</div>
+      </div>
+    `;
+    cards += res.rincian.map(r => `
+      <div class="d-flex justify-content-between align-items-center p-2 border rounded-2 mb-1 small ${r.pakai > 0 ? 'bg-white' : 'bg-light opacity-50'}">
+        <div>
+          <div class="fw-semibold">Tier ${r.tier} <span class="text-muted fw-normal">(${r.range})</span></div>
+          <div class="text-muted" style="font-size:11px;">${r.pakai} m³ × ${rp(r.tarif)}</div>
+        </div>
+        <div class="fw-bold text-nowrap">${rp(r.subtotal)}</div>
+      </div>
+    `).join('');
+    mWrap.innerHTML = cards;
+  }
+
   setText('simHipamTotal', rp(res.totalTagihan));
+  setText('simHipamTotalMobile', rp(res.totalTagihan));
 }
 
 // Timeline Stepper untuk Laporan & Surat di openPreviewTiket
