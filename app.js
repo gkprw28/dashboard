@@ -769,20 +769,52 @@ function renderKontakPenting() {
   const home = document.getElementById('wPageHome');
   if (!home) return;
   let box = document.getElementById('boxKontakPentingWarga');
-  if (!box) { box = document.createElement('div'); box.id = 'boxKontakPentingWarga'; box.className = 'card-app mt-3'; home.appendChild(box); }
-  const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0) ? DASH.kontakPenting : KONTAK_PENTING;
-  const orchestrator = listKontak.find(k => String(k.role || '').toLowerCase().includes('orchestrator') || String(k.nama || '').toLowerCase() === 'byu');
-  const kontakLain = listKontak.filter(k => k !== orchestrator);
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'boxKontakPentingWarga';
+    box.className = 'card-app mt-3';
+    home.appendChild(box);
+  }
+
+  const listKontak = (DASH && Array.isArray(DASH.kontakPenting) && DASH.kontakPenting.length > 0)
+    ? DASH.kontakPenting
+    : KONTAK_PENTING;
+
+  // Cari Orchestrator di listKontak; jika tidak ketemu, fallback cari di KONTAK_PENTING
+  const isOrch = (k) => {
+    const r = String(k?.role || '').toLowerCase().trim();
+    const n = String(k?.nama || '').toLowerCase().trim();
+    return r.includes('orchestrator') || n.includes('byu');
+  };
+  const orchestrator = listKontak.find(isOrch) || (typeof KONTAK_PENTING !== 'undefined' ? KONTAK_PENTING.find(isOrch) : null);
+  const kontakLain = listKontak.filter(k => !isOrch(k));
+
   const blokTxt = SESSION?.id_rumah ? `Blok ${SESSION.id_rumah} (${SESSION.rt || 'RW 28'})` : 'warga RW 28';
   const waMsg = encodeURIComponent(`Halo Pengurus, saya ${blokTxt}. Mohon bantuan terkait...`);
 
   box.innerHTML = `<div class="card-app-header"><span class="fw-bold"><i class="bi bi-telephone-fill text-success me-2"></i>Kontak Penting & Darurat</span><span class="small text-muted">Klik untuk WhatsApp</span></div><div class="card-app-body"><div class="row g-2">${kontakLain.map(k => `<div class="col-12 col-sm-6 col-md-3"><a href="https://wa.me/${k.wa}?text=${waMsg}" target="_blank" rel="noopener" class="text-decoration-none d-block p-2 rounded-3 border bg-light h-100"><div class="d-flex align-items-center gap-2"><div class="rounded-circle bg-${k.color}-subtle text-${k.color} d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex-shrink:0;"><i class="bi ${k.icon}"></i></div><div class="overflow-hidden" style="min-width:0;"><div class="fw-bold text-dark small text-truncate">${k.nama}</div><div class="text-muted text-truncate" style="font-size:11px;">${k.role}</div></div></div></a></div>`).join('')}</div></div>`;
 
+  // Taruh Card Orchestrator paling bawah (setelah Jadwal & Tata Tertib Komplek)
   let creditBox = document.getElementById('boxCreditOrchestrator');
   if (orchestrator) {
-    if (!creditBox) { creditBox = document.createElement('div'); creditBox.id = 'boxCreditOrchestrator'; creditBox.className = 'mt-3 mb-2'; box.insertAdjacentElement('afterend', creditBox); }
+    if (!creditBox) {
+      creditBox = document.createElement('div');
+      creditBox.id = 'boxCreditOrchestrator';
+      creditBox.className = 'mt-3 mb-5 pb-4';
+    }
+    const jadwalCard = Array.from(home.querySelectorAll('.card-app')).find(el =>
+      el.textContent.toLowerCase().includes('jadwal & tata tertib')
+    );
+    if (jadwalCard) {
+      jadwalCard.insertAdjacentElement('afterend', creditBox);
+    } else {
+      home.appendChild(creditBox);
+    }
+
     creditBox.innerHTML = `<a href="https://wa.me/${orchestrator.wa}?text=${encodeURIComponent('Halo ByU (Orchestrator Portal RW 28), saya ' + blokTxt + '...')}" target="_blank" rel="noopener" class="text-decoration-none d-block"><div class="card-app mb-0 border-0" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;"><div class="card-app-body py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2"><div class="d-flex align-items-center gap-3"><div class="rounded-circle d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:rgba(56,189,248,0.18);color:#38bdf8;flex-shrink:0;"><i class="bi bi-cpu-fill fs-5"></i></div><div><div class="small opacity-75" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;">System & Portal Orchestrator</div><div class="fw-bold">${orchestrator.nama} <span class="badge bg-info text-dark rounded-pill ms-1" style="font-size:10px;">${orchestrator.role}</span></div></div></div><span class="btn btn-sm btn-outline-light rounded-pill px-3"><i class="bi bi-whatsapp me-1"></i>Hubungi</span></div></div></a>`;
-  } else if (creditBox) creditBox.remove();
+  } else if (creditBox) {
+    creditBox.remove();
+  }
 }
 
 function renderInfoLingkunganDanProject() {
