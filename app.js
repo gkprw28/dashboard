@@ -69,15 +69,29 @@ function fmtTgl(val) {
   if (!val) return '-';
   const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const s = String(val).trim();
+
+  // Jika format teks polos tanpa Z (contoh: "2027-01-01 14:23:00")
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
   if (m && !s.endsWith('Z')) {
     const tgl = `${m[3]} ${bulan[Number(m[2]) - 1] || m[2]} ${m[1]}`;
     return (m[4] && m[5]) ? `${tgl} • ${m[4]}:${m[5]} WIB` : tgl;
   }
+
+  // Jika format ISO dengan Z (dari Google Sheets), paksa konversi ke Asia/Jakarta (WIB)
   const d = new Date(val);
   if (!isNaN(d.getTime())) {
-    const tgl = `${String(d.getDate()).padStart(2, '0')} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
-    const jam = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(d);
+    const get = (t) => parts.find(p => p.type === t)?.value || '';
+    const tgl = `${get('day')} ${bulan[Number(get('month')) - 1] || get('month')} ${get('year')}`;
+    const jam = `${get('hour')}:${get('minute')}`;
     return `${tgl} • ${jam} WIB`;
   }
   return s;
