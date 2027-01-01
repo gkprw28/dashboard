@@ -585,7 +585,11 @@ function updateAdminBadges() {
   setText('aKpiPending', approvalCount);
 }
 
-function logout() { clearSession(); showLoginScreen(); }
+function logout() {
+  try { localStorage.removeItem(getDashCacheKey()); } catch (e) {}
+  clearSession();
+  showLoginScreen();
+}
 
 async function handleLoginWarga(e) {
   e.preventDefault();
@@ -606,10 +610,44 @@ async function handleLoginAdmin(e) {
   saveSession(res.session); enterApp();
 }
 
+function getDashCacheKey() {
+  const role = SESSION?.role || 'WARGA';
+  const id = SESSION?.id || SESSION?.blok || SESSION?.username || 'default';
+  return `gk_dash_cache_${role}_${id}`;
+}
+
+function saveDashCache(data) {
+  try {
+    if (!data) return;
+    localStorage.setItem(getDashCacheKey(), JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadDashCache() {
+  try {
+    const raw = localStorage.getItem(getDashCacheKey());
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function loadDashboard() {
+  // 1. Render instan (0 ms) dari cache kalau ada & DASH masih kosong
+  if (!DASH) {
+    const cached = loadDashCache();
+    if (cached && cached.ok) {
+      DASH = cached;
+      SESSION.role === 'Warga' ? renderWargaDashboard() : renderAdminDashboard();
+    }
+  }
+
+  // 2. Tetap ambil data terbaru dari server di background
   const res = await api({ action: 'getDashboard', ...SESSION }, '', '', false);
   if (!res.ok) return toast('error', res.msg || 'Gagal memuat');
+
   DASH = res;
+  saveDashCache(res);
   SESSION.role === 'Warga' ? renderWargaDashboard() : renderAdminDashboard();
 }
 
