@@ -1028,11 +1028,80 @@ function openPreviewTrx(id, isAdmin) {
   const st = String(t.Status_Verif || '').toUpperCase();
   const isStopped = isFinalClosedStatus(st);
   const alasan = isStopped ? extractTrxReason(t) : '';
-  const html = `${alasan ? `<div class="alert ${st === 'REJECTED' ? 'alert-danger border-danger-subtle' : 'alert-secondary border-secondary-subtle'} border rounded-3 py-2 px-3 mb-3 small d-flex align-items-start gap-2"><i class="bi ${st === 'REJECTED' ? 'bi-exclamation-octagon-fill text-danger' : 'bi-x-circle-fill text-secondary'} fs-6 mt-1"></i><div><div class="fw-bold">${st === 'REJECTED' ? 'Alasan Penolakan' : 'Status Pembatalan / Void'}</div><div>${alasan}</div></div></div>` : ''}<div class="row g-2 mb-3"><div class="col-6"><strong>ID Transaksi:</strong><br/>${t.ID_Transaksi}</div><div class="col-6"><strong>Status:</strong><br/><span class="badge ${getStatusBadgeClass(st)}">${st}</span></div><div class="col-6"><strong>Blok / RT:</strong><br/>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</div><div class="col-6"><strong>Jenis / Metode:</strong><br/>${t.Mode_Ref} • ${t.Metode}</div><div class="col-6"><strong>Tanggal:</strong><br/>${fmtTgl(t.Tanggal)}</div><div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div></div><div class="p-3 bg-light rounded-3 mb-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div>${renderEmbedBlock(t.Link_Bukti, 'Buka Bukti di Tab Baru', 'btn-primary')}`;
+  const canEdit = isAdmin && st === 'PENDING';
+
+  const html = `
+    ${alasan ? `<div class="alert ${st === 'REJECTED' ? 'alert-danger border-danger-subtle' : 'alert-secondary border-secondary-subtle'} border rounded-3 py-2 px-3 mb-3 small d-flex align-items-start gap-2"><i class="bi ${st === 'REJECTED' ? 'bi-exclamation-octagon-fill text-danger' : 'bi-x-circle-fill text-secondary'} fs-6 mt-1"></i><div><div class="fw-bold">${st === 'REJECTED' ? 'Alasan Penolakan' : 'Status Pembatalan / Void'}</div><div>${alasan}</div></div></div>` : ''}
+    <div class="row g-2 mb-3">
+      <div class="col-6"><strong>ID Transaksi:</strong><br/>${t.ID_Transaksi}</div>
+      <div class="col-6"><strong>Status:</strong><br/><span class="badge ${getStatusBadgeClass(st)}">${st}</span></div>
+      <div class="col-6"><strong>Blok / RT:</strong><br/>${t.ID_Rumah_Ref || '-'} (${t.RT || '-'})</div>
+      <div class="col-6"><strong>Tanggal:</strong><br/>${fmtTgl(t.Tanggal)}</div>
+      ${canEdit ? `
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Jenis</label>
+          <input type="text" id="editTrxMode" class="form-control form-control-sm" value="${t.Mode_Ref || ''}" />
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-bold mb-1">Metode</label>
+          <input type="text" id="editTrxMetode" class="form-control form-control-sm" value="${t.Metode || ''}" />
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-bold mb-1">Nominal (Rp)</label>
+          <input type="number" id="editTrxNominal" class="form-control form-control-sm fw-bold text-success" value="${t.Nominal_Rp || 0}" />
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-bold mb-1">Keterangan</label>
+          <textarea id="editTrxKet" class="form-control form-control-sm" rows="2">${t.Keterangan || ''}</textarea>
+        </div>
+      ` : `
+        <div class="col-6"><strong>Jenis / Metode:</strong><br/>${t.Mode_Ref} • ${t.Metode}</div>
+        <div class="col-6"><strong>Nominal:</strong><br/><span class="fs-5 fw-bold text-success">${rp(t.Nominal_Rp)}</span></div>
+        <div class="col-12"><div class="p-3 bg-light rounded-3"><strong>Keterangan:</strong><br/>${t.Keterangan || '-'}</div></div>
+      `}
+    </div>
+    ${renderEmbedBlock(t.Link_Bukti, 'Buka Bukti di Tab Baru', 'btn-primary')}
+  `;
+
   let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
   if (st === 'APPROVED') footer = `<button class="btn btn-success rounded-pill px-3" onclick="cetakKwitansi('${t.ID_Transaksi}')"><i class="bi bi-printer me-1"></i>Cetak Kwitansi</button>` + footer;
-  if (isAdmin && st === 'PENDING') footer = `<button class="btn btn-success rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','APPROVED')">Approve</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button>` + footer;
+  if (canEdit) footer = `<button class="btn btn-success rounded-pill px-3" onclick="submitEditApproveTrx('${t.ID_Transaksi}')"><i class="bi bi-check2-circle me-1"></i>Simpan & Approve</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); verifTrx('${t.ID_Transaksi}','REJECTED')">Reject</button>` + footer;
   showModalPreview('<i class="bi bi-receipt me-2"></i>Preview Transaksi', html, footer);
+}
+
+async function submitEditApproveTrx(id) {
+  const nominal = document.getElementById('editTrxNominal')?.value;
+  const metode = document.getElementById('editTrxMetode')?.value;
+  const mode_ref = document.getElementById('editTrxMode')?.value;
+  const keterangan = document.getElementById('editTrxKet')?.value;
+
+  bootstrap.Modal.getInstance(document.getElementById('modalPreview'))?.hide();
+
+  const r = await api(
+    {
+      action: 'verifTransaksi',
+      id_admin: SESSION.id_admin,
+      id_transaksi: id,
+      status: 'APPROVED',
+      nominal: nominal !== undefined ? Number(nominal) : undefined,
+      metode,
+      mode_ref,
+      keterangan
+    },
+    'Menyimpan & Menyetujui...',
+    'Memperbarui data transaksi & saldo kas.',
+    true
+  );
+
+  toast(r.ok ? 'success' : 'error', r.msg);
+  if (r.ok) {
+    if (DASH && Array.isArray(DASH.pendingTrx)) {
+      DASH.pendingTrx = DASH.pendingTrx.filter(x => String(x.ID_Transaksi || x.id) !== String(id));
+      saveDashCache(DASH);
+      renderAdminDashboard();
+    }
+    loadDashboard();
+  }
 }
 
 function openPreviewMeter(id) {
@@ -2227,9 +2296,42 @@ async function handleSubmitTiket(e) {
 }
 
 async function verifTrx(id, status) {
-  let catatan = ''; if (status === 'REJECTED') { const { value } = await Swal.fire({ title: 'Alasan Penolakan', input: 'text', showCancelButton: true }); if (value === undefined) return; catatan = value; }
-  const r = await api({ action: 'verifTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, status, catatan }, status === 'APPROVED' ? 'Menyetujui Pembayaran...' : 'Menolak Pembayaran...', 'Memperbarui status & saldo kas.', true);
-  toast(r.ok ? 'success' : 'error', r.msg); if (r.ok) loadDashboard();
+  let catatan = '';
+  if (status === 'REJECTED') {
+    const { value } = await Swal.fire({ title: 'Alasan Penolakan', input: 'text', showCancelButton: true });
+    if (value === undefined) return;
+    catatan = value;
+  }
+
+  const r = await api(
+    { action: 'verifTransaksi', id_admin: SESSION.id_admin, id_transaksi: id, status, catatan },
+    status === 'APPROVED' ? 'Menyetujui Pembayaran...' : 'Menolak Pembayaran...',
+    'Memperbarui status & saldo kas.',
+    true
+  );
+
+  toast(r.ok ? 'success' : 'error', r.msg);
+  if (r.ok) {
+    // 1. Optimistic UI Update: langsung hapus dari list pending lokal (0 ms)
+    if (DASH) {
+      if (Array.isArray(DASH.pending_trx)) {
+        DASH.pending_trx = DASH.pending_trx.filter(x => String(x.ID_Transaksi || x.id) !== String(id));
+      }
+      if (Array.isArray(DASH.pendingTrx)) {
+        DASH.pendingTrx = DASH.pendingTrx.filter(x => String(x.ID_Transaksi || x.id) !== String(id));
+      }
+      if (Array.isArray(DASH.transaksi)) {
+        DASH.transaksi = DASH.transaksi.map(x =>
+          String(x.ID_Transaksi || x.id) === String(id) ? { ...x, Status: status, Catatan: catatan || x.Catatan } : x
+        );
+      }
+      saveDashCache(DASH);
+      renderAdminDashboard();
+    }
+
+    // 2. Tetap sinkron saldo & data asli ke server di background
+    loadDashboard();
+  }
 }
 
 async function voidTrx(id) {
