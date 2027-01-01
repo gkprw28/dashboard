@@ -486,13 +486,15 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.body.classList.toggle('mode-admin', IS_ADMIN_URL);
   setText('topbarSubtitle', IS_ADMIN_URL ? 'Panel Pengurus & Admin RW 28' : 'Portal Digital Warga RW 28 • Purwosari');
 
+  // 1. Cek session PALING AWAL (0 ms, tanpa nunggu API getBlokList)
+  SESSION = getStoredSession();
+  SESSION ? enterApp() : showLoginScreen();
+
+  // 2. Baru ambil BLOK_LIST di background
   try {
     const res = await api({ action: 'getBlokList' }, '', '', false);
     if (res.ok) BLOK_LIST = res.list || [];
   } catch (e) {}
-
-  SESSION = getStoredSession();
-  SESSION ? enterApp() : showLoginScreen();
 });
 
 function showLoginScreen() {
