@@ -405,7 +405,14 @@
                 </div>
                 <div class="col-6 col-md-2"><input type="number" class="form-control" id="mAwal" placeholder="Meter Awal" required /></div>
                 <div class="col-6 col-md-2"><input type="number" class="form-control" id="mAkhir" placeholder="Meter Akhir" required /></div>
-                <div class="col-6 col-md-3"><input type="text" class="form-control" id="mKondisi" placeholder="Kondisi (NORMAL)" /></div>
+                <div class="col-6 col-md-3">
+                  <select class="form-select" id="mKondisi">
+                    <option value="NORMAL" selected>Normal</option>
+                    <option value="BURAM">Buram / Kotor</option>
+                    <option value="RUSAK">Rusak / Macet</option>
+                    <option value="BOCOR">Bocor / Rembes</option>
+                  </select>
+                </div>
                 <div class="col-md-3"><input type="file" class="form-control" id="mFoto" accept="image/*" /></div>
                 <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Meteran</button></div>
               </form>
