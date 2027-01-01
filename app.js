@@ -586,7 +586,12 @@ function updateAdminBadges() {
 }
 
 function logout() {
-  try { localStorage.removeItem(getDashCacheKey()); } catch (e) {}
+  try {
+    localStorage.removeItem(getDashCacheKey());
+    localStorage.removeItem(getProfileCacheKey());
+  } catch (e) {}
+  PROFILE_CACHE = null;
+  DASH = null;
   clearSession();
   showLoginScreen();
 }
@@ -2290,20 +2295,51 @@ async function nonaktifkanPengumuman(id, judul) {
 }
 
 // ==================== PROFIL RUMAH ====================
-async function loadMyProfile() {
-  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, login_as: SESSION.login_as }, '', '', false);
-  if (!res.ok) return;
-  const p = res.profile; PROFILE_CACHE = p;
+function getProfileCacheKey() {
+  const id = SESSION?.id_user || SESSION?.id_rumah || 'default';
+  const as = SESSION?.login_as || 'WARGA';
+  return `gk_profile_cache_${id}_${as}`;
+}
+
+function saveProfileCache(p) {
+  try {
+    if (!p) return;
+    localStorage.setItem(getProfileCacheKey(), JSON.stringify(p));
+  } catch (e) {}
+}
+
+function loadProfileCache() {
+  try {
+    const raw = localStorage.getItem(getProfileCacheKey());
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyProfileToUI(p) {
+  if (!p) return;
+  PROFILE_CACHE = p;
   const isPemilikLogin = p.login_as === 'PEMILIK', isKontrak = p.status_hunian === 'KONTRAK';
   if (document.getElementById('pmNama')) document.getElementById('pmNama').value = p.pemilik?.nama || '';
   if (document.getElementById('pmHp')) document.getElementById('pmHp').value = p.pemilik?.no_hp || '';
   if (document.getElementById('pmDob')) document.getElementById('pmDob').value = p.pemilik?.tgl_lahir || '';
   showEl('badgePemilikMasked', !isPemilikLogin); showEl('btnEditPemilik', isPemilikLogin);
   showEl('wrapPmDocKtp', isPemilikLogin); showEl('wrapPmDocKk', isPemilikLogin);
-  if (isPemilikLogin) { setHtml('prevPmKtp', renderEmbedThumb(p.pemilik?.link_ktp, 'Lihat KTP Tersimpan')); setHtml('prevPmKk', renderEmbedThumb(p.pemilik?.link_kk, 'Lihat KK Tersimpan')); }
-  const chk = document.getElementById('chkKontrak'); if (chk) { chk.checked = isKontrak; chk.disabled = true; }
-  if (document.getElementById('pPenanggungRT')) { document.getElementById('pPenanggungRT').value = p.penanggung_rt || 'PEMILIK'; document.getElementById('pPenanggungRT').disabled = true; }
-  if (document.getElementById('pPenanggungHIPAM')) { document.getElementById('pPenanggungHIPAM').value = p.penanggung_hipam || 'PEMILIK'; document.getElementById('pPenanggungHIPAM').disabled = true; }
+  if (isPemilikLogin) {
+    setHtml('prevPmKtp', renderEmbedThumb(p.pemilik?.link_ktp, 'Lihat KTP Tersimpan'));
+    setHtml('prevPmKk', renderEmbedThumb(p.pemilik?.link_kk, 'Lihat KK Tersimpan'));
+  }
+  const chk = document.getElementById('chkKontrak');
+  if (chk) { chk.checked = isKontrak; chk.disabled = true; }
+  if (document.getElementById('pPenanggungRT')) {
+    document.getElementById('pPenanggungRT').value = p.penanggung_rt || 'PEMILIK';
+    document.getElementById('pPenanggungRT').disabled = true;
+  }
+  if (document.getElementById('pPenanggungHIPAM')) {
+    document.getElementById('pPenanggungHIPAM').value = p.penanggung_hipam || 'PEMILIK';
+    document.getElementById('pPenanggungHIPAM').disabled = true;
+  }
   if (document.getElementById('pgNama')) document.getElementById('pgNama').value = p.penghuni?.nama || '';
   if (document.getElementById('pgHp')) document.getElementById('pgHp').value = p.penghuni?.no_hp || '';
   if (document.getElementById('pgDob')) document.getElementById('pgDob').value = p.penghuni?.tgl_lahir || '';
@@ -2312,6 +2348,18 @@ async function loadMyProfile() {
   setHtml('prevPgKtp', renderEmbedThumb(p.penghuni?.link_ktp, 'Lihat KTP Penghuni'));
   setHtml('prevPgKk', renderEmbedThumb(p.penghuni?.link_kk, 'Lihat KK Penghuni'));
   setCardEdit('pemilik', false); setCardEdit('penghuni', false); toggleFormKontrak();
+}
+
+async function loadMyProfile() {
+  // 1. Render instan (0 ms) dari memori atau localStorage
+  const cached = PROFILE_CACHE || loadProfileCache();
+  if (cached) applyProfileToUI(cached);
+
+  // 2. Tetap sinkron data terbaru dari server di background
+  const res = await api({ action: 'getMyProfile', id_user: SESSION.id_user, id_rumah: SESSION.id_rumah, login_as: SESSION.login_as }, '', '', false);
+  if (!res.ok) return;
+  saveProfileCache(res.profile);
+  applyProfileToUI(res.profile);
 }
 
 function setCardEdit(card, editing) {
