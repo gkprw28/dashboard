@@ -1668,7 +1668,27 @@ async function handleMutasiKas(e) {
   const nominal = Number(document.getElementById('mkNominal').value || 0);
   const keterangan = document.getElementById('mkKet').value;
 
-  if (nominal <= 0) return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  if (nominal <= 0) {
+    return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  }
+
+  // Cek saldo metode asal (CASH / TRANSFER) sebelum pindah saldo
+  const isTunai = dari_metode === 'CASH';
+  const saldoAsal = (DASH?.trxHistory || []).reduce((sum, x) => {
+    if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
+    const m = String(x.Metode || '').toUpperCase();
+    const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
+    if (rowIsTunai !== isTunai) return sum;
+    return sum + Number(x.Nominal_Rp || 0);
+  }, 0);
+
+  if (saldoAsal <= 0 || nominal > saldoAsal) {
+    return Swal.fire({
+      icon: 'error',
+      title: `Saldo ${dari_metode} Tidak Cukup!`,
+      html: `Saldo <strong>${dari_metode}</strong> saat ini hanya <strong>${rp(Math.max(0, saldoAsal))}</strong>.<br/>Tidak bisa memindahkan <strong>${rp(nominal)}</strong> ke <strong>${ke_metode}</strong>.`
+    });
+  }
 
   const conf = await Swal.fire({
     title: 'Konfirmasi Pindah Saldo',
@@ -1680,9 +1700,11 @@ async function handleMutasiKas(e) {
   if (!conf.isConfirmed) return;
 
   const res = await api({
-    action: 'submitMutasiKas',
+    action: 'mutasiMetodeKas',
     id_admin: SESSION.id_admin,
     id_cc,
+    from_metode: dari_metode,
+    to_metode: ke_metode,
     dari_metode,
     ke_metode,
     nominal,
@@ -2764,6 +2786,11 @@ async function handleKasMasuk(e) {
   }
 }
 
+function isClosedStatus_(status) {
+  const closed = ['SELESAI', 'DONE', 'CLOSED', 'CANCEL', 'CANCELLED', 'DIBATALKAN', 'REVOKE', 'REVOKED', 'REJECTED', 'DITOLAK', 'VOID'];
+  return closed.includes(String(status || '').trim().toUpperCase());
+}
+
 function syncExRefOptions() {
   const type = document.getElementById('exRefType')?.value || '';
   const wrap = document.getElementById('wrapExRefId');
@@ -2778,13 +2805,17 @@ function syncExRefOptions() {
 
   wrap.style.display = 'block';
   if (type === 'PROJECT') {
-    const list = DASH?.projectList || DASH?.projects || [];
-    sel.innerHTML = `<option value="">-- Pilih Project --</option>` +
-      list.map(p => `<option value="${p.ID_Project}">${p.ID_Project} - ${p.Nama_Project || ''} (${p.Status || ''})</option>`).join('');
+    const list = (DASH?.projectList || DASH?.projects || []).filter(p => !isClosedStatus_(p.Status));
+    sel.innerHTML = list.length
+      ? `<option value="">-- Pilih Project Aktif --</option>` +
+        list.map(p => `<option value="${p.ID_Project}">${p.ID_Project} - ${p.Nama_Project || ''} (${p.Status || 'AKTIF'})</option>`).join('')
+      : `<option value="">(Tidak ada project aktif)</option>`;
   } else {
-    const list = DASH?.tiketList || [];
-    sel.innerHTML = `<option value="">-- Pilih Tiket --</option>` +
-      list.map(t => `<option value="${t.ID_Tiket}">${t.ID_Tiket} - ${t.Judul || t.Jenis || ''} (${t.ID_Rumah || ''})</option>`).join('');
+    const list = (DASH?.tiketList || []).filter(t => !isClosedStatus_(t.Status));
+    sel.innerHTML = list.length
+      ? `<option value="">-- Pilih Tiket Aktif --</option>` +
+        list.map(t => `<option value="${t.ID_Tiket}">${t.ID_Tiket} - ${t.Judul || t.Jenis || ''} (${t.ID_Rumah || ''})</option>`).join('')
+      : `<option value="">(Tidak ada tiket aktif)</option>`;
   }
 }
 
@@ -2834,7 +2865,11 @@ async function handlePengeluaran(e) {
   const ccObj = (DASH?.saldoCC || []).find(c => String(c.id_cc).toUpperCase() === String(idCC).toUpperCase());
   const saldoCC = Number(ccObj?.saldo || 0);
 
-  if (nominal <= 0) return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  if (nominal <= 0) {
+    return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  }
+
+  // 1. Cek Saldo Cost Center (CC)
   if (nominal > saldoCC) {
     return Swal.fire({
       icon: 'error',
@@ -2842,6 +2877,76 @@ async function handlePengeluaran(e) {
       html: `Saldo <strong>${idCC}</strong> saat ini hanya <strong>${rp(saldoCC)}</strong>.<br/>Tidak bisa melakukan pengeluaran sebesar <strong>${rp(nominal)}</strong> (CC tidak boleh minus).`
     });
   }
+
+  // 2. Cek Saldo per Metode (TUNAI / BANK / TRANSFER)
+  const metodeUp = String(metode || '').toUpperCase();
+  const isTunai = metodeUp.includes('TUNAI') || metodeUp.includes('CASH');
+  const trxList = DASH?.trxHistory || [];
+
+  const hitungSaldoMetode = (ccFilter, tunaiFlag) => trxList.reduce((sum, x) => {
+    if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
+    if (ccFilter && String(x.ID_CC || '').toUpperCase() !== String(ccFilter).toUpperCase()) return sum;
+    const m = String(x.Metode || '').toUpperCase();
+    const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
+    if (rowIsTunai !== tunaiFlag) return sum;
+    return sum + Number(x.Nominal_Rp || 0);
+  }, 0);
+
+  const saldoMetodeGlobal = hitungSaldoMetode('', isTunai);
+  const labelMetode = isTunai ? 'TUNAI / CASH' : 'BANK / TRANSFER';
+
+  if (saldoMetodeGlobal <= 0 || nominal > saldoMetodeGlobal) {
+    return Swal.fire({
+      icon: 'error',
+      title: `Saldo ${labelMetode} Tidak Cukup!`,
+      html: `Saldo <strong>${labelMetode}</strong> saat ini hanya <strong>${rp(Math.max(0, saldoMetodeGlobal))}</strong>.<br/>Silakan lakukan <strong>Mutasi Saldo (${isTunai ? 'Bank → Tunai' : 'Tunai → Bank'})</strong> terlebih dahulu sebelum melakukan pengeluaran.`
+    });
+  }
+
+  const res = await api(
+    {
+      action: 'submitPengeluaran',
+      id_admin: SESSION.id_admin,
+      id_cc: idCC,
+      rt,
+      metode,
+      nominal,
+      keterangan,
+      ref_type,
+      ref_id,
+      foto_base64: await fileToBase64(document.getElementById('exFoto').files[0])
+    },
+    'Menyimpan Pengeluaran...',
+    'Mengompres nota & mencatat kas keluar.',
+    true
+  );
+
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    if (DASH) {
+      if (ccObj) ccObj.saldo = Math.max(0, saldoCC - nominal);
+      if (!Array.isArray(DASH.trxHistory)) DASH.trxHistory = [];
+      DASH.trxHistory.unshift({
+        ID_Transaksi: res.id || `TMP-${Date.now()}`,
+        Tanggal: new Date().toISOString().slice(0, 10),
+        ID_CC: idCC,
+        RT: rt,
+        Mode_Ref: 'PENGELUARAN',
+        Metode: metode,
+        Nominal_Rp: -nominal,
+        Status_Verif: 'APPROVED',
+        Keterangan: keterangan,
+        Ref_Type: ref_type,
+        Ref_ID: ref_id
+      });
+      syncOptimisticUI(false);
+    }
+    e.target.reset();
+    if (typeof syncExRefOptions === 'function') syncExRefOptions();
+    loadDashboard();
+  }
+}
+  
 
   const res = await api(
     {
