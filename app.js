@@ -1217,6 +1217,7 @@ function ensureAdminFilters() {
 }
 
 function renderAdminDashboard() {
+  renderCCControls();
   ensureAdminFilters();
   ensureRekapHipamCard();
   ensureKasMasukCard();
@@ -2922,11 +2923,162 @@ async function handleSubmitSPS(e) {
   if (res.ok) { e.target.reset(); loadDashboard(); }
 }
 
+function addTarifCCRow(id_cc = '', nama_cc = '', nominal_rp = '') {
+  const wrap = document.getElementById('tarifCCRows');
+  if (!wrap) return;
+  const row = document.createElement('div');
+  row.className = 'row g-2 align-items-center tarif-cc-row';
+  row.innerHTML = `
+    <div class="col-4 col-md-3">
+      <input type="text" class="form-control form-control-sm text-uppercase cc-id" placeholder="ID CC (misal: CC-KEAMANAN)" value="${id_cc}" required />
+    </div>
+    <div class="col-4 col-md-4">
+      <input type="text" class="form-control form-control-sm cc-nama" placeholder="Nama CC" value="${nama_cc}" required />
+    </div>
+    <div class="col-3 col-md-4">
+      <input type="number" class="form-control form-control-sm cc-nom" placeholder="Nominal (Rp)" min="0" value="${nominal_rp}" oninput="recalcTarifTotal()" required />
+    </div>
+    <div class="col-1 text-end">
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.tarif-cc-row').remove(); recalcTarifTotal();">
+        <i class="bi bi-trash"></i>
+      </button>
+    </div>
+  `;
+  wrap.appendChild(row);
+  recalcTarifTotal();
+}
+
+function recalcTarifTotal() {
+  const total = Array.from(document.querySelectorAll('.tarif-cc-row .cc-nom'))
+    .reduce((sum, el) => sum + (Number(el.value) || 0), 0);
+  const trNom = document.getElementById('trNominal');
+  if (trNom) trNom.value = total;
+}
+
+function renderCCControls() {
+  const ccList = DASH?.saldoCC || [];
+  // 1. Render Card Active / Inactive CC
+  const wrapToggle = document.getElementById('listToggleCC');
+  if (wrapToggle) {
+    wrapToggle.innerHTML = ccList.map(c => {
+      const id = c.id_cc || c.ID_CC;
+      const nama = c.nama_cc || c.Nama_CC || id;
+      const st = String(c.status || c.Status || 'AKTIF').toUpperCase();
+      const isAktif = st === 'AKTIF';
+      return `
+        <div class="col-12 col-md-4">
+          <div class="p-2 border rounded-3 d-flex justify-content-between align-items-center ${isAktif ? 'bg-light' : 'bg-secondary-subtle opacity-75'}">
+            <div>
+              <div class="fw-bold small">${id}</div>
+              <div class="text-muted" style="font-size:11px;">${nama} • ${rp(c.saldo || 0)}</div>
+            </div>
+            <button type="button" class="btn btn-sm ${isAktif ? 'btn-success' : 'btn-secondary'} rounded-pill"
+              onclick="handleToggleCC('${id}', '${isAktif ? 'NONAKTIF' : 'AKTIF'}')">
+              ${isAktif ? 'Aktif' : 'Nonaktif'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 2. Isi dropdown Mutasi CC
+  const opts = ccList.map(c => {
+    const id = c.id_cc || c.ID_CC;
+    return `<option value="${id}">${id} (${rp(c.saldo || 0)})</option>`;
+  }).join('');
+  const fromEl = document.getElementById('mutFromCC');
+  const toEl = document.getElementById('mutToCC');
+  if (fromEl) fromEl.innerHTML = `<option value="">-- Pilih CC Asal --</option>${opts}`;
+  if (toEl) toEl.innerHTML = `<option value="">-- Pilih CC Tujuan --</option>${opts}`;
+
+  // 3. Inisialisasi baris awal Tarif RT jika kosong
+  const rowsWrap = document.getElementById('tarifCCRows');
+  if (rowsWrap && rowsWrap.children.length === 0) {
+    ccList.filter(c => String(c.status || c.Status || 'AKTIF').toUpperCase() === 'AKTIF').forEach(c => {
+      addTarifCCRow(c.id_cc || c.ID_CC, c.nama_cc || c.Nama_CC || '', c.nominal_rp || c.Nominal_Rp || 0);
+    });
+  }
+}
+
 async function handleUpdateTarif(e) {
   e.preventDefault();
-  const res = await api({ action: 'updateMasterTarif', id_admin: SESSION.id_admin, nominal_rp: document.getElementById('trNominal').value, berlaku_mulai: document.getElementById('trMulai').value, keterangan: document.getElementById('trKet').value }, 'Memperbarui Tarif RT...', 'Mohon tunggu sebentar.', true);
+  const cc_items = Array.from(document.querySelectorAll('.tarif-cc-row')).map(row => ({
+    id_cc: row.querySelector('.cc-id')?.value?.trim().toUpperCase(),
+    nama_cc: row.querySelector('.cc-nama')?.value?.trim(),
+    nominal_rp: Number(row.querySelector('.cc-nom')?.value || 0)
+  })).filter(x => x.id_cc);
+
+  const nominal_rp = Number(document.getElementById('trNominal').value || 0);
+  const res = await api(
+    {
+      action: 'updateMasterTarif',
+      id_admin: SESSION.id_admin,
+      nominal_rp,
+      berlaku_mulai: document.getElementById('trMulai').value,
+      keterangan: document.getElementById('trKet').value,
+      cc_items
+    },
+    'Memperbarui Tarif RT & Cost Center...',
+    'Menyimpan alokasi per CC.',
+    true
+  );
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
-  if (res.ok) { e.target.reset(); loadDashboard(); }
+  if (res.ok) { loadDashboard(); }
+}
+
+async function handleToggleCC(id_cc, status) {
+  const res = await api(
+    { action: 'toggleStatusCC', id_admin: SESSION.id_admin, id_cc, status },
+    'Memperbarui Status CC...',
+    `${id_cc} -> ${status}`,
+    true
+  );
+  toast(res.ok ? 'success' : 'error', res.msg);
+  if (res.ok) {
+    if (DASH && Array.isArray(DASH.saldoCC)) {
+      const target = DASH.saldoCC.find(c => String(c.id_cc || c.ID_CC).toUpperCase() === String(id_cc).toUpperCase());
+      if (target) { target.status = status; target.Status = status; }
+      syncOptimisticUI(false);
+    }
+    renderCCControls();
+    loadDashboard();
+  }
+}
+
+async function handleMutasiCC(e) {
+  e.preventDefault();
+  const from_cc = document.getElementById('mutFromCC').value;
+  const to_cc = document.getElementById('mutToCC').value;
+  const nominal = Number(document.getElementById('mutNominal').value || 0);
+  const keterangan = document.getElementById('mutKet').value;
+
+  const fromObj = (DASH?.saldoCC || []).find(c => String(c.id_cc || c.ID_CC).toUpperCase() === from_cc.toUpperCase());
+  const saldoAsal = Number(fromObj?.saldo || 0);
+  if (from_cc === to_cc) return Swal.fire('Tidak Valid', 'CC Asal dan CC Tujuan tidak boleh sama.', 'warning');
+  if (nominal <= 0) return Swal.fire('Nominal Salah', 'Masukkan nominal lebih dari Rp 0.', 'warning');
+  if (nominal > saldoAsal) {
+    return Swal.fire('Saldo Tidak Cukup', `Saldo ${from_cc} saat ini hanya ${rp(saldoAsal)}.`, 'error');
+  }
+
+  const res = await api(
+    { action: 'mutasiKasCC', id_admin: SESSION.id_admin, from_cc, to_cc, nominal, keterangan },
+    'Memproses Mutasi Antar CC...',
+    `Memindahkan ${rp(nominal)} dari ${from_cc} ke ${to_cc}.`,
+    true
+  );
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    if (DASH && Array.isArray(DASH.saldoCC)) {
+      if (fromObj) fromObj.saldo = saldoAsal - nominal;
+      const toObj = DASH.saldoCC.find(c => String(c.id_cc || c.ID_CC).toUpperCase() === to_cc.toUpperCase());
+      if (toObj) toObj.saldo = Number(toObj.saldo || 0) + nominal;
+      syncOptimisticUI(false);
+    }
+    e.target.reset();
+    renderCCControls();
+    loadDashboard();
+  }
 }
 
 async function handleUpdateTarifHipam(e) {
