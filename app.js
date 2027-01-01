@@ -921,12 +921,26 @@ function openModalUploadBayar() { syncNominalWarga(); renderInfoRekeningTujuan()
 
 function syncNominalWarga() {
   if (!DASH) return;
-  const bJenis = document.getElementById('bJenis'), bNominal = document.getElementById('bNominal'), bJml = document.getElementById('bJmlBulan');
+  const bJenis = document.getElementById('bJenis');
+  const bNominal = document.getElementById('bNominal');
+  const bJml = document.getElementById('bJmlBulan');
   if (!bJenis || !bNominal) return;
+
   const j = bJenis.value;
   if (bJml) bJml.disabled = (j !== 'IURAN_RT');
-  const mult = (j === 'IURAN_RT' && bJml) ? Math.max(1, Number(bJml.value || 1)) : 1;
-  bNominal.value = j === 'IURAN_RT' ? (DASH.activeTarif?.iuran_rt || 40000) * mult : (j === 'HIPAM' ? (DASH.tagihanInfo?.hipamTotal || 0) : '');
+
+  if (j === 'IURAN_RT') {
+    const jmlBulan = Math.max(1, parseInt(bJml?.value || '1', 10));
+    const tarif = Number(DASH.activeTarif?.iuran_rt || 40000);
+    // saldoRolling: positif = ada lebih bayar (deposit), negatif = ada kurang bayar
+    const saldoRolling = Number(DASH.tagihanInfo?.saldoRollingRT || 0);
+    bNominal.value = Math.max(0, (tarif * jmlBulan) - saldoRolling);
+  } else if (j === 'HIPAM') {
+    bNominal.value = DASH.tagihanInfo?.hipamTotal || 0;
+  } else {
+    bNominal.value = '';
+  }
+
   renderInfoRekeningTujuan();
 }
 
@@ -2666,6 +2680,7 @@ async function handleSubmitBayar(e) {
   const metode = document.getElementById('bMetode').value;
   const nominal = Number(document.getElementById('bNominal').value) || 0;
   const keterangan = document.getElementById('bKet').value;
+  const jml_bulan = Math.max(1, parseInt(document.getElementById('bJmlBulan')?.value || '1', 10));
   const foto_base64 = await fileToBase64(document.getElementById('bFoto').files[0]);
 
   const res = await api(
@@ -2676,6 +2691,7 @@ async function handleSubmitBayar(e) {
       rt: SESSION.rt,
       jenis,
       periode_tagihan,
+      jml_bulan,
       metode,
       nominal,
       keterangan,
