@@ -392,7 +392,19 @@
                 <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Periode</label><input type="month" class="form-control" id="tnPeriode" required /></div>
                 <div class="col-6 col-md-2"><label class="form-label small fw-semibold">Nominal</label><input type="number" class="form-control" id="tnNominal" required /></div>
                 <div class="col-md-4"><label class="form-label small fw-semibold">Keterangan</label><input type="text" class="form-control" id="tnKet" /></div>
-                <div class="col-12"><input type="file" class="form-control" id="tnFoto" accept="image/*" /></div>
+                <div class="col-12">
+                  <input type="file" class="d-none" id="tnFoto" accept="image/*" onchange="setText('tnFotoName', this.files[0]?.name || '')" />
+                  <input type="file" class="d-none" id="tnFotoCam" accept="image/*" capture="environment" onchange="syncCameraFile(this, 'tnFoto')" />
+                  <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary flex-fill" onclick="document.getElementById('tnFotoCam').click()">
+                      <i class="bi bi-camera-fill me-1"></i>Kamera
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary flex-fill" onclick="document.getElementById('tnFoto').click()">
+                      <i class="bi bi-images me-1"></i>Galeri
+                    </button>
+                  </div>
+                  <div class="small text-muted text-truncate mt-1" id="tnFotoName"></div>
+                </div>
                 <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Tunai (Auto-Approve)</button></div>
               </form>
             </div>

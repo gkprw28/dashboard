@@ -458,7 +458,9 @@ function syncCameraFile(camInput, targetId, afterFnName) {
   dt.items.add(camInput.files[0]);
   target.files = dt.files;
 
-  if (targetId === 'mFoto') setText('mFotoName', camInput.files[0].name || 'Foto dari kamera');
+  const fileName = camInput.files[0].name || 'Foto dari kamera';
+  if (targetId === 'mFoto') setText('mFotoName', fileName);
+  if (targetId === 'tnFoto') setText('tnFotoName', fileName);
   if (afterFnName === 'previewBuktiUpload') previewBuktiUpload(target);
 }
 
