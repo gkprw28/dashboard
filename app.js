@@ -713,13 +713,22 @@ function openDetailSaldoCC() {
 }
 
 function openMutasiKasTransparan() {
-  const list = (DASH?.trxHistory || []).slice(0, 15);
+  const isPublik = Array.isArray(DASH?.mutasiPublik) && DASH.mutasiPublik.length > 0;
+  const list = (isPublik ? DASH.mutasiPublik : (DASH?.trxHistory || [])).slice(0, 15);
   if (!list.length) return Swal.fire('Info', 'Belum ada mutasi kas yang disetujui.', 'info');
+
   const rows = list.map(t => {
-    const isOut = String(t.Tipe || '').toUpperCase() === 'KELUAR';
-    const label = isOut ? (t.Keterangan || 'Pengeluaran Kas') : `${t.Mode_Ref || 'Kas Masuk'} (${t.RT || 'RW 28'})`;
-    return `<tr><td class="text-start small text-nowrap">${fmtTgl(t.Tanggal)}</td><td class="text-start small">${label}</td><td class="text-end small fw-bold ${isOut ? 'text-danger' : 'text-success'}">${isOut ? '-' : '+'}${rp(t.Nominal_Rp)}</td></tr>`;
+    const tipe = String(t.tipe || t.Tipe || '').toUpperCase();
+    const isOut = tipe === 'KELUAR' || Number(t.Nominal_Rp || 0) < 0;
+    const tgl = t.tanggal || t.Tanggal || '-';
+    const nom = Math.abs(Number(t.nominal ?? t.Nominal_Rp ?? 0));
+    const label = isPublik
+      ? `${t.kategori || (isOut ? 'Pengeluaran Kas' : 'Kas Masuk')}${t.id_cc ? ` <span class="text-muted">(${t.id_cc})</span>` : ''}`
+      : (isOut ? (t.Keterangan || 'Pengeluaran Kas') : `${t.Mode_Ref || 'Kas Masuk'} (${t.RT || 'RW 28'})`);
+
+    return `<tr><td class="text-start small text-nowrap">${fmtTgl(tgl)}</td><td class="text-start small">${label}</td><td class="text-end small fw-bold ${isOut ? 'text-danger' : 'text-success'}">${isOut ? '-' : '+'}${rp(nom)}</td></tr>`;
   }).join('');
+
   Swal.fire({
     title: 'Mutasi Kas Transparan RW 28',
     html: `<div class="small text-muted mb-2">Identitas blok/warga otomatis disamarkan demi privasi.</div><div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Nominal</th></tr></thead><tbody>${rows}</tbody></table></div>`,
