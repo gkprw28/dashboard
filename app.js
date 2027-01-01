@@ -1366,7 +1366,7 @@ function renderAdminTrxHistory() {
   const list = (DASH.trxHistory || []).filter(t => (tipeF === 'ALL' || String(t.Tipe || '').toUpperCase() === tipeF) && (ccF === 'ALL' || String(t.ID_CC || '').toUpperCase() === ccF) && (metF === 'ALL' || String(t.Metode || '').toUpperCase() === metF) && (!q || String(t.ID_Rumah_Ref || '').toLowerCase().includes(q) || String(t.Keterangan || '').toLowerCase().includes(q) || String(t.ID_Transaksi || '').toLowerCase().includes(q) || String(t.Mode_Ref || '').toLowerCase().includes(q))).slice(0, 60);
   setHtml('listTrxHistory', list.length ? list.map(t => {
     const st = String(t.Status_Verif || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
-    const isMutasi = String(t.Mode_Ref || '').toUpperCase() === 'MUTASI_KAS';
+    const isMutasi = ['MUTASI_KAS', 'MUTASI_METODE'].includes(String(t.Mode_Ref || '').toUpperCase());
     const badgeMutasi = isMutasi ? '<span class="badge bg-primary-subtle text-primary rounded-pill ms-1">MUTASI</span>' : '';
     return `<div class="list-item-card d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2"><div><div class="fw-bold">${t.Tipe === 'KELUAR' ? '🔴' : '🟢'} ${t.ID_CC} • ${t.Keterangan || t.Mode_Ref} ${badgeMutasi}${isClosed ? `<span class="badge bg-danger rounded-pill ms-1">${st}</span>` : ''}</div><div class="small text-muted">${fmtTgl(t.Tanggal)} • ${t.ID_Rumah_Ref || '-'} • ${t.Metode || '-'} • ${t.ID_Transaksi}</div></div><div class="d-flex align-items-center justify-content-between justify-content-sm-end w-100 w-sm-auto gap-2"><span class="fw-bold ${t.Tipe === 'KELUAR' ? 'text-danger' : 'text-success'}">${t.Tipe === 'KELUAR' ? '-' : '+'}${rp(t.Nominal_Rp)}</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTrx('${t.ID_Transaksi}', true)"><i class="bi bi-eye"></i></button>${!isClosed ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="voidTrx('${t.ID_Transaksi}')">Void</button>` : ''}</div></div></div>`;
   }).join('') : '<div class="text-muted small">Tidak ada riwayat kas yang cocok.</div>');
@@ -1742,13 +1742,16 @@ async function handleMutasiKas(e) {
 
   // Cek saldo metode asal (CASH / TRANSFER) sebelum pindah saldo
   const isTunai = dari_metode === 'CASH';
-  const saldoAsal = (DASH?.trxHistory || []).reduce((sum, x) => {
-    if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
-    const m = String(x.Metode || '').toUpperCase();
-    const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
-    if (rowIsTunai !== isTunai) return sum;
-    return sum + Number(x.Nominal_Rp || 0);
-  }, 0);
+  const saldoAsal = DASH?.posisiKas
+    ? Number(isTunai ? DASH.posisiKas.cash?.saldo || 0 : DASH.posisiKas.transfer?.saldo || 0)
+    : (DASH?.trxHistory || []).reduce((sum, x) => {
+        if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
+        const m = String(x.Metode || '').toUpperCase();
+        const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
+        if (rowIsTunai !== isTunai) return sum;
+        const nom = Math.abs(Number(x.Nominal_Rp || 0));
+        return sum + (String(x.Tipe || '').toUpperCase() === 'KELUAR' ? -nom : nom);
+      }, 0);
 
   if (saldoAsal <= 0 || nominal > saldoAsal) {
     return Swal.fire({
@@ -1782,6 +1785,16 @@ async function handleMutasiKas(e) {
 
   Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
   if (res.ok) {
+    if (DASH?.posisiKas) {
+      const asalKey = isTunai ? 'cash' : 'transfer';
+      const tujuanKey = isTunai ? 'transfer' : 'cash';
+      if (DASH.posisiKas[asalKey]) {
+        DASH.posisiKas[asalKey].saldo = Math.max(0, Number(DASH.posisiKas[asalKey].saldo || 0) - nominal);
+      }
+      if (DASH.posisiKas[tujuanKey]) {
+        DASH.posisiKas[tujuanKey].saldo = Number(DASH.posisiKas[tujuanKey].saldo || 0) + nominal;
+      }
+    }
     e.target.reset();
     syncMutasiTujuan();
     loadDashboard();
@@ -2050,7 +2063,7 @@ async function handleApproveProject(id_project, stage, decision) {
           <label class="form-label fw-bold mb-1">Nama Project</label>
           <input id="swPrjNama" class="form-control form-control-sm mb-2" value="${p.Nama_Project || ''}" />
           <label class="form-label fw-bold mb-1">Estimasi Anggaran (Rp)</label>
-          <input id="swPrjAnggaran" type="number" class="form-control form-control-sm mb-2" value="${p.Estimasi_Anggaran || p.Est_Anggaran || ''}" />
+          <input id="swPrjAnggaran" type="number" class="form-control form-control-sm mb-2" value="${p.Est_Anggaran_Rp ?? p.Estimasi_Anggaran ?? p.Est_Anggaran ?? ''}" />
           <label class="form-label fw-bold mb-1">PIC</label>
           <input id="swPrjPic" class="form-control form-control-sm mb-2" value="${p.PIC || ''}" />
           <label class="form-label fw-bold mb-1">Keterangan</label>
@@ -2078,7 +2091,18 @@ async function handleApproveProject(id_project, stage, decision) {
     Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
     if (res.ok) {
       if (DASH && Array.isArray(DASH.projectList)) {
-        DASH.projectList = DASH.projectList.map(x => String(x.ID_Project).toUpperCase() === String(id_project).toUpperCase() ? { ...x, Status: stage === 'RT' ? 'PENDING_RW' : 'AKTIF' } : x);
+        DASH.projectList = DASH.projectList.map(x =>
+          String(x.ID_Project).toUpperCase() === String(id_project).toUpperCase()
+            ? {
+                ...x,
+                Nama_Project: edited.nama || x.Nama_Project,
+                Est_Anggaran_Rp: edited.est_anggaran !== '' ? Number(edited.est_anggaran) : x.Est_Anggaran_Rp,
+                PIC: edited.pic || x.PIC,
+                Keterangan: edited.keterangan || x.Keterangan,
+                Status: stage === 'RT' ? 'PENDING_RW' : 'AKTIF'
+              }
+            : x
+        );
         saveDashCache(DASH);
         renderAdminDashboard();
       }
@@ -3035,10 +3059,14 @@ async function handlePengeluaran(e) {
     const m = String(x.Metode || '').toUpperCase();
     const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
     if (rowIsTunai !== tunaiFlag) return sum;
-    return sum + Number(x.Nominal_Rp || 0);
+    const nom = Math.abs(Number(x.Nominal_Rp || 0));
+    return sum + (String(x.Tipe || '').toUpperCase() === 'KELUAR' ? -nom : nom);
   }, 0);
 
-  const saldoMetodeGlobal = hitungSaldoMetode('', isTunai);
+  // Prioritaskan saldo akurat dari server, fallback ke hitung manual yang sudah cek Tipe
+  const saldoMetodeGlobal = DASH?.posisiKas
+    ? Number(isTunai ? DASH.posisiKas.cash?.saldo || 0 : DASH.posisiKas.transfer?.saldo || 0)
+    : hitungSaldoMetode('', isTunai);
   const labelMetode = isTunai ? 'TUNAI / CASH' : 'BANK / TRANSFER';
 
   if (saldoMetodeGlobal <= 0 || nominal > saldoMetodeGlobal) {
@@ -3071,15 +3099,23 @@ async function handlePengeluaran(e) {
   if (res.ok) {
     if (DASH) {
       if (ccObj) ccObj.saldo = Math.max(0, saldoCC - nominal);
+      // Ikut kurangi posisiKas lokal agar sinkron sebelum loadDashboard() selesai
+      if (DASH.posisiKas) {
+        const key = isTunai ? 'cash' : 'transfer';
+        if (DASH.posisiKas[key]) {
+          DASH.posisiKas[key].saldo = Math.max(0, Number(DASH.posisiKas[key].saldo || 0) - nominal);
+        }
+      }
       if (!Array.isArray(DASH.trxHistory)) DASH.trxHistory = [];
       DASH.trxHistory.unshift({
         ID_Transaksi: res.id || `TMP-${Date.now()}`,
         Tanggal: new Date().toISOString().slice(0, 10),
         ID_CC: idCC,
         RT: rt,
+        Tipe: 'KELUAR',
         Mode_Ref: 'PENGELUARAN',
         Metode: metode,
-        Nominal_Rp: -nominal,
+        Nominal_Rp: nominal,
         Status_Verif: 'APPROVED',
         Keterangan: keterangan,
         Ref_Type: ref_type,
