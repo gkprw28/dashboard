@@ -1163,6 +1163,7 @@ function openPreviewTiket(id, isAdmin) {
 
   let footer = '<button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>';
   if (canEditWarga) footer = `<button class="btn btn-success rounded-pill px-3" onclick="submitEditApproveWarga('${k.ID_Tiket}')"><i class="bi bi-check2-circle me-1"></i>Simpan & Setujui</button><button class="btn btn-danger rounded-pill px-3" onclick="bootstrap.Modal.getInstance(document.getElementById('modalPreview')).hide(); approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>` + footer;
+  if (k.Jenis !== 'UPDATE_DATA') html += getRefExpenseSummaryHtml('TIKET', k.ID_Tiket, 0);
   showModalPreview('<i class="bi bi-file-earmark-text me-2"></i>Preview Tiket / Pengajuan', html, footer);
 }
 
@@ -1868,11 +1869,23 @@ async function voidSPS(id_sps) {
 
 function renderProjects() {
   const f = getAdminRoleFlags(), canEdit = f.isSuper || f.isBend || f.isRT || f.isRW;
+  const trxPool = [...(DASH?.trxHistory || []), ...(DASH?.verifHistory || [])];
+
   setHtml('listProjects', (DASH.projectList || []).length ? DASH.projectList.map(p => {
     const st = String(p.Status || 'AKTIF').toUpperCase(), isClosed = isFinalClosedStatus(st), isDone = st === 'SELESAI';
-    const est = Number(p.Est_Anggaran_Rp || 0), real = Number(p.Realisasi_Rp || 0), pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
+    const est = Number(p.Est_Anggaran_Rp || 0);
 
     const prjIdUp = String(p.ID_Project || '').toUpperCase();
+    // Hitung total pengeluaran kas yang ditautkan ke project ini
+    const refTrx = trxPool.filter(x =>
+      String(x.Status_Verif || '').toUpperCase() === 'APPROVED' &&
+      String(x.Ref_Type || '').toUpperCase() === 'PROJECT' &&
+      String(x.Ref_ID || '').toUpperCase() === prjIdUp
+    );
+    const refReal = refTrx.reduce((sum, x) => sum + Math.abs(Number(x.Nominal_Rp || 0)), 0);
+    const real = Math.max(Number(p.Realisasi_Rp || 0), refReal);
+    const pct = est > 0 ? Math.min(100, Math.round((real / est) * 100)) : 0;
+
     const spsItems = (DASH?.spsList || []).filter(s => String(s.ID_Project || '').toUpperCase() === prjIdUp && String(s.Status || '').toUpperCase() !== 'VOID');
     const spsTotal = spsItems.reduce((sum, s) => sum + Number(s.Est_Nilai_Rp || 0), 0);
     const lkbCount = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === prjIdUp).length;
@@ -1881,35 +1894,43 @@ function renderProjects() {
     if (st === 'PENDING_RT' && (f.isRT || f.isSuper)) approvalBtns = `<button class="btn btn-sm btn-success rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RT','APPROVED')"><i class="bi bi-check2 me-1"></i>Approve RT</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RT','REJECTED')">Tolak</button>`;
     else if (st === 'PENDING_RW' && (f.isRW || f.isSuper)) approvalBtns = `<button class="btn btn-sm btn-success rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RW','APPROVED')"><i class="bi bi-check2-all me-1"></i>Approve RW</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="handleApproveProject('${p.ID_Project}','RW','REJECTED')">Tolak</button>`;
 
-    return `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between gap-2"><div class="flex-grow-1"><div class="fw-bold">${p.Nama_Project} (${p.RT_Scope}) <span class="badge ${getStatusBadgeClass(st)} rounded-pill ms-1">${st}</span></div><div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC || '-'} ${p.Tgl_Mulai ? `• ${fmtTgl(p.Tgl_Mulai)}` : ''}</div>${p.Keterangan ? `<div class="small text-muted mt-1">${p.Keterangan}</div>` : ''}<div class="progress mt-2" style="height:6px;max-width:340px;border-radius:99px;"><div class="progress-bar bg-${pct >= 100 ? 'success' : 'primary'}" style="width:${pct}%"></div></div><div class="small text-muted mt-1">Realisasi Kas: <strong>${rp(real)}</strong> / ${rp(est)} (${pct}%)</div><div class="mt-2 d-flex flex-wrap gap-1"><span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill"><i class="bi bi-gift-fill me-1"></i>SPS: ${rp(spsTotal)} (${spsItems.length} item)</span><span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill"><i class="bi bi-list-check me-1"></i>LKB: ${lkbCount} item</span></div></div><div class="d-flex gap-2 flex-wrap align-items-start"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openDetailProject('${p.ID_Project}')"><i class="bi bi-eye me-1"></i>Detail</button>${approvalBtns}${(!isClosed && !isDone && st === 'AKTIF' && canEdit) ? `<button class="btn btn-sm btn-success rounded-pill" onclick="promptRealisasiProject('${p.ID_Project}','${String(p.Nama_Project).replace(/'/g, "\\'")}')"><i class="bi bi-camera me-1"></i>+ Realisasi</button><button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptTutupProject('${p.ID_Project}','${String(p.Nama_Project).replace(/'/g, "\\'")}',${est},${real})"><i class="bi bi-check2-circle me-1"></i>Selesai</button>` : ''}</div></div></div>`;
+    return `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between gap-2"><div class="flex-grow-1"><div class="fw-bold">${p.Nama_Project} (${p.RT_Scope}) <span class="badge ${getStatusBadgeClass(st)} rounded-pill ms-1">${st}</span></div><div class="small text-muted">${p.ID_Project} • PIC: ${p.PIC || '-'} ${p.Tgl_Mulai ? `• ${fmtTgl(p.Tgl_Mulai)}` : ''}</div>${p.Keterangan ? `<div class="small text-muted mt-1">${p.Keterangan}</div>` : ''}<div class="progress mt-2" style="height:6px;max-width:340px;border-radius:99px;"><div class="progress-bar bg-${pct >= 100 ? 'success' : 'primary'}" style="width:${pct}%"></div></div><div class="small text-muted mt-1">Realisasi Kas: <strong>${rp(real)}</strong> / ${rp(est)} (${pct}%)${refTrx.length ? ` • <span class="text-danger">${refTrx.length} trx kas</span>` : ''}</div><div class="mt-2 d-flex flex-wrap gap-1"><span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill"><i class="bi bi-gift-fill me-1"></i>SPS: ${rp(spsTotal)} (${spsItems.length} item)</span><span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill"><i class="bi bi-list-check me-1"></i>LKB: ${lkbCount} item</span></div></div><div class="d-flex gap-2 flex-wrap align-items-start"><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openDetailProject('${p.ID_Project}')"><i class="bi bi-eye me-1"></i>Detail</button>${approvalBtns}${(!isClosed && !isDone && st === 'AKTIF' && canEdit) ? `<button class="btn btn-sm btn-success rounded-pill" onclick="promptRealisasiProject('${p.ID_Project}','${String(p.Nama_Project).replace(/'/g, "\\'")}')"><i class="bi bi-camera me-1"></i>+ Realisasi</button><button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptTutupProject('${p.ID_Project}','${String(p.Nama_Project).replace(/'/g, "\\'")}',${est},${real})"><i class="bi bi-check2-circle me-1"></i>Selesai</button>` : ''}</div></div></div>`;
   }).join('') : '<div class="text-muted small">Belum ada project.</div>');
 }
 
 function openDetailProject(id_project) {
   const p = (DASH?.projectList || []).find(x => x.ID_Project === id_project); if (!p) return;
+  const prjIdUp = String(id_project || '').toUpperCase();
   const docs = String(p.Dokumen_Wajib || '').split(',').map(s => s.trim()).filter(Boolean);
-  const realList = (DASH?.trxHistory || []).filter(t => String(t.ID_Rumah_Ref || '').toUpperCase() === id_project.toUpperCase() && t.Tipe === 'KELUAR');
-  const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase());
-  const spsList = (DASH?.spsList || []).filter(x => String(x.ID_Project || '').toUpperCase() === id_project.toUpperCase() && String(x.Status || '').toUpperCase() !== 'VOID');
+  const realList = (DASH?.trxHistory || []).filter(t => {
+    const isRefNew = String(t.Ref_Type || '').toUpperCase() === 'PROJECT' && String(t.Ref_ID || '').toUpperCase() === prjIdUp;
+    const isRefOld = String(t.ID_Rumah_Ref || '').toUpperCase() === prjIdUp && t.Tipe === 'KELUAR';
+    return isRefNew || isRefOld;
+  });
+  const lkbList = (DASH?.lkbList || []).filter(x => String(x.ID_Project || '').toUpperCase() === prjIdUp);
+  const spsList = (DASH?.spsList || []).filter(x => String(x.ID_Project || '').toUpperCase() === prjIdUp && String(x.Status || '').toUpperCase() !== 'VOID');
   const spsTotal = spsList.reduce((sum, x) => sum + Number(x.Est_Nilai_Rp || 0), 0);
-  const totalCapaian = Number(p.Realisasi_Rp || 0) + spsTotal;
+  const refRealTotal = realList.reduce((sum, x) => sum + Math.abs(Number(x.Nominal_Rp || 0)), 0);
+  const realFinal = Math.max(Number(p.Realisasi_Rp || 0), refRealTotal);
+  const totalCapaian = realFinal + spsTotal;
 
   const html = `
     <div class="row g-2 mb-3 small">
       <div class="col-6"><strong>ID Project:</strong><br/>${p.ID_Project}</div>
       <div class="col-6"><strong>Scope / PIC:</strong><br/>${p.RT_Scope} • ${p.PIC || '-'}</div>
       <div class="col-6"><strong>Jadwal:</strong><br/>${p.Tgl_Mulai ? fmtTgl(p.Tgl_Mulai) : '-'} s/d ${p.Tgl_Selesai ? fmtTgl(p.Tgl_Selesai) : '-'}</div>
-      <div class="col-6"><strong>Anggaran:</strong><br/>Est: ${rp(p.Est_Anggaran_Rp)} • <strong class="text-success">Real: ${rp(p.Realisasi_Rp)}</strong></div>
+      <div class="col-6"><strong>Anggaran:</strong><br/>Est: ${rp(p.Est_Anggaran_Rp)} • <strong class="text-success">Real: ${rp(realFinal)}</strong></div>
     </div>
     <div class="p-3 bg-light rounded-3 mb-3 small"><strong>Detail / Latar Belakang:</strong><br/>${p.Keterangan || '-'}</div>
     <div class="mb-3"><strong class="small d-block mb-1">Dokumen Persetujuan:</strong>${docs.length ? docs.map(d => `<span class="badge bg-primary-subtle text-primary border rounded-pill me-1 mb-1">${DOC_LABELS_V177[d] || d}</span>`).join('') : '<span class="small text-muted">Tidak ada dokumen wajib dipilih.</span>'}</div>
     <div class="mb-3"><strong class="small d-block mb-1">Kebutuhan / RAB (LKB): ${lkbList.length} item</strong>${lkbList.length ? `<ul class="small mb-0 ps-3">${lkbList.map(x => `<li>${x.Nama_Barang} (${x.Qty_Rencana} ${x.Satuan}) — ${rp(x.Est_Total)}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada item LKB.</span>'}</div>
-    <div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(r.Nominal_Rp)}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>
+    <div><strong class="small d-block mb-2">Riwayat & Foto Realisasi (${realList.length}):</strong>${realList.length ? realList.map(r => `<div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center gap-2"><div><div class="fw-semibold">${r.Keterangan || '-'}</div><div class="text-muted">${fmtTgl(r.Tanggal)} • ${r.ID_CC} • ${r.Metode}</div></div><div class="text-end"><div class="fw-bold text-danger">${rp(Math.abs(Number(r.Nominal_Rp || 0)))}</div>${r.Link_Bukti ? `<a href="${r.Link_Bukti}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 mt-1"><i class="bi bi-image me-1"></i>Foto</a>` : ''}</div></div>`).join('') : '<span class="small text-muted">Belum ada realisasi tercatat.</span>'}</div>
     <div class="mb-3 mt-3">
       <strong class="small d-block mb-1">Sumbangan Barang / Jasa (SPS): ${spsList.length} item — Total <span class="text-success">${rp(spsTotal)}</span></strong>
       <div class="small text-muted mb-1">Total Capaian Project (Realisasi Kas + SPS): <strong class="text-primary">${rp(totalCapaian)}</strong></div>
       ${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)} ${x.ID_LKB_Ref ? `<span class="badge bg-info-subtle text-info">${x.ID_LKB_Ref}</span>` : ''} ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="ms-1">[Foto]</a>` : ''}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}
-    </div>`;
+    </div>
+    ${getRefExpenseSummaryHtml('PROJECT', p.ID_Project, p.Est_Anggaran_Rp || 0)}`;
   const footer = `<button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button><button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button><button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>`;
   showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
 }
@@ -2729,6 +2750,64 @@ async function handleKasMasuk(e) {
   }
 }
 
+function syncExRefOptions() {
+  const type = document.getElementById('exRefType')?.value || '';
+  const wrap = document.getElementById('wrapExRefId');
+  const sel = document.getElementById('exRefId');
+  if (!wrap || !sel) return;
+
+  if (!type) {
+    wrap.style.display = 'none';
+    sel.innerHTML = '';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  if (type === 'PROJECT') {
+    const list = DASH?.projectList || DASH?.projects || [];
+    sel.innerHTML = `<option value="">-- Pilih Project --</option>` +
+      list.map(p => `<option value="${p.ID_Project}">${p.ID_Project} - ${p.Nama_Project || ''} (${p.Status || ''})</option>`).join('');
+  } else {
+    const list = DASH?.tiketList || [];
+    sel.innerHTML = `<option value="">-- Pilih Tiket --</option>` +
+      list.map(t => `<option value="${t.ID_Tiket}">${t.ID_Tiket} - ${t.Judul || t.Jenis || ''} (${t.ID_Rumah || ''})</option>`).join('');
+  }
+}
+
+function getRefExpenseSummaryHtml(refType, refId, estimasi = 0) {
+  const pool = [...(DASH?.trxHistory || []), ...(DASH?.verifHistory || [])];
+  const matched = pool.filter(x =>
+    String(x.Status_Verif || '').toUpperCase() === 'APPROVED' &&
+    String(x.Ref_Type || '').toUpperCase() === String(refType).toUpperCase() &&
+    String(x.Ref_ID || '').toUpperCase() === String(refId).toUpperCase()
+  );
+
+  const totalTerpakai = matched.reduce((sum, x) => sum + Math.abs(Number(x.Nominal_Rp || 0)), 0);
+  const est = Number(estimasi || 0);
+  const sisa = est - totalTerpakai;
+
+  return `
+    <div class="p-3 bg-light border rounded-3 mt-3">
+      <div class="fw-bold small mb-2"><i class="bi bi-cash-coin me-1"></i>Summary Pengeluaran (${matched.length} transaksi)</div>
+      <div class="row g-2 small mb-2">
+        ${est > 0 ? `<div class="col-4"><span class="text-muted">Estimasi:</span><br/><strong>${rp(est)}</strong></div>` : ''}
+        <div class="col-4"><span class="text-muted">Terpakai:</span><br/><strong class="text-danger">${rp(totalTerpakai)}</strong></div>
+        ${est > 0 ? `<div class="col-4"><span class="text-muted">Sisa:</span><br/><strong class="${sisa >= 0 ? 'text-success' : 'text-danger'}">${rp(sisa)}</strong></div>` : ''}
+      </div>
+      ${matched.length > 0 ? `
+        <ul class="list-group list-group-flush small mt-2">
+          ${matched.map(m => `
+            <li class="list-group-item bg-transparent px-0 py-1 d-flex justify-content-between">
+              <span>${fmtTgl(m.Tanggal)} • ${m.Keterangan || m.ID_CC || '-'}</span>
+              <span class="fw-bold text-danger">-${rp(Math.abs(Number(m.Nominal_Rp || 0)))}</span>
+            </li>
+          `).join('')}
+        </ul>
+      ` : '<div class="text-muted small fst-italic">Belum ada pengeluaran kas yang ditautkan.</div>'}
+    </div>
+  `;
+}
+
 async function handlePengeluaran(e) {
   e.preventDefault();
   const idCC = document.getElementById('exCC').value;
@@ -2736,6 +2815,8 @@ async function handlePengeluaran(e) {
   const metode = document.getElementById('exMetode').value;
   const nominal = Number(document.getElementById('exNominal').value || 0);
   const keterangan = document.getElementById('exKet').value;
+  const ref_type = document.getElementById('exRefType')?.value || '';
+  const ref_id = document.getElementById('exRefId')?.value || '';
   const ccObj = (DASH?.saldoCC || []).find(c => String(c.id_cc).toUpperCase() === String(idCC).toUpperCase());
   const saldoCC = Number(ccObj?.saldo || 0);
 
@@ -2749,7 +2830,18 @@ async function handlePengeluaran(e) {
   }
 
   const res = await api(
-    { action: 'submitPengeluaran', id_admin: SESSION.id_admin, id_cc: idCC, rt, metode, nominal, keterangan, foto_base64: await fileToBase64(document.getElementById('exFoto').files[0]) },
+    {
+      action: 'submitPengeluaran',
+      id_admin: SESSION.id_admin,
+      id_cc: idCC,
+      rt,
+      metode,
+      nominal,
+      keterangan,
+      ref_type,
+      ref_id,
+      foto_base64: await fileToBase64(document.getElementById('exFoto').files[0])
+    },
     'Menyimpan Pengeluaran...',
     'Mengompres nota & mencatat kas keluar.',
     true
@@ -2768,11 +2860,14 @@ async function handlePengeluaran(e) {
         Metode: metode,
         Nominal_Rp: -nominal,
         Status_Verif: 'APPROVED',
-        Keterangan: keterangan
+        Keterangan: keterangan,
+        Ref_Type: ref_type,
+        Ref_ID: ref_id
       });
       syncOptimisticUI(false);
     }
     e.target.reset();
+    if (typeof syncExRefOptions === 'function') syncExRefOptions();
     loadDashboard();
   }
 }

@@ -384,6 +384,18 @@
                 <div class="col-md-2"><input type="number" class="form-control" id="exNominal" placeholder="Nominal" required /></div>
                 <div class="col-md-3"><input type="text" class="form-control" id="exKet" placeholder="Keterangan / PRJ-..." required /></div>
                 <div class="col-12"><input type="file" class="form-control" id="exFoto" accept="image/*" /></div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-bold mb-1">Peruntukan (Opsional)</label>
+                    <select class="form-select" id="exRefType" onchange="syncExRefOptions()">
+                      <option value="">Umum / Operasional</option>
+                      <option value="PROJECT">Project</option>
+                      <option value="TIKET">Tiket / Pengaduan</option>
+                    </select>
+                  </div>
+                  <div class="col-md-8" id="wrapExRefId" style="display:none;">
+                    <label class="form-label small fw-bold mb-1">Pilih Project / Tiket</label>
+                    <select class="form-select" id="exRefId"></select>
+                  </div>
                 <div class="col-12"><button type="submit" class="btn btn-brand">Simpan Pengeluaran</button></div>
               </form>
             </div>
