@@ -2346,6 +2346,53 @@ async function loadAdminUsersList() {
     wrap.innerHTML = `<div class="text-danger small">${res.msg || 'Gagal memuat daftar user.'}</div>`;
     return;
   }
+
+  // Form Tambah Admin Baru (langsung muncul di atas daftar)
+  const formHtml = `
+    <div class="card border-0 bg-light rounded-4 p-3 mb-3">
+      <div class="fw-bold small mb-2">➕ Tambah User Admin Baru</div>
+      <div class="row g-2">
+        <div class="col-md-4"><input id="newAdmNama" class="form-control form-control-sm" placeholder="Nama Lengkap *"></div>
+        <div class="col-md-4"><input id="newAdmUsername" class="form-control form-control-sm" placeholder="Username (tanpa spasi) *"></div>
+        <div class="col-md-4"><input id="newAdmPin" type="password" class="form-control form-control-sm" placeholder="PIN (min 4 karakter) *"></div>
+        <div class="col-md-4"><input id="newAdmAlias" class="form-control form-control-sm" placeholder="Alias / Panggilan (untuk kontak)"></div>
+        <div class="col-md-4"><input id="newAdmWA" class="form-control form-control-sm" placeholder="No. WA (08... / 628...)"></div>
+        <div class="col-md-4">
+          <select id="newAdmRT" class="form-select form-select-sm">
+            <option value="RW 28">RW 28 (Semua RT)</option>
+            <option value="RT 20">RT 20</option>
+            <option value="RT 21">RT 21</option>
+            <option value="RT 22">RT 22</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <select id="newAdmRole" class="form-select form-select-sm">
+            <option value="ADMIN_RT20">ADMIN_RT20 (Ketua RT 20)</option>
+            <option value="ADMIN_RT21">ADMIN_RT21 (Ketua RT 21)</option>
+            <option value="ADMIN_RT22">ADMIN_RT22 (Ketua RT 22)</option>
+            <option value="PENGURUS_RT20">PENGURUS_RT20</option>
+            <option value="PENGURUS_RT21">PENGURUS_RT21</option>
+            <option value="PENGURUS_RT22">PENGURUS_RT22</option>
+            <option value="RW">RW (Ketua RW)</option>
+            <option value="ADMIN_HIPAM">ADMIN_HIPAM</option>
+            <option value="SUPERADMIN">SUPERADMIN</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <select id="newAdmDivisi" class="form-select form-select-sm">
+            <option value="">- Tanpa Divisi Khusus -</option>
+            <option value="BENDAHARA">BENDAHARA</option>
+            <option value="SEKRETARIS">SEKRETARIS</option>
+            <option value="HIPAM">HIPAM</option>
+          </select>
+        </div>
+        <div class="col-12 mt-2">
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-4" onclick="submitNewAdminUser()">Simpan Admin Baru</button>
+        </div>
+      </div>
+    </div>
+  `;
+
   const rows = (res.list || []).map(u => {
     const isAktif = u.status_aktif === 'AKTIF';
     const isSelf = String(u.id_admin) === String(SESSION.id_admin);
@@ -2353,7 +2400,7 @@ async function loadAdminUsersList() {
       <div class="list-item-card py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <div class="fw-bold small">${u.nama} <span class="badge ${isAktif ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'} rounded-pill ms-1">${u.status_aktif}</span></div>
-          <div class="text-muted" style="font-size:12px;">@${u.username} • ${u.role} (${u.divisi})${u.rt_akses ? ' • ' + u.rt_akses : ''}</div>
+          <div class="text-muted" style="font-size:12px;">@${u.username} • ${u.role} (${u.divisi || '-'})${u.rt_akses ? ' • ' + u.rt_akses : ''}</div>
         </div>
         ${isSelf
           ? '<span class="badge bg-primary-subtle text-primary rounded-pill">Sedang dipakai</span>'
@@ -2363,7 +2410,36 @@ async function loadAdminUsersList() {
         }
       </div>`;
   }).join('');
-  wrap.innerHTML = rows || '<div class="text-muted small">Tidak ada data admin.</div>';
+
+  wrap.innerHTML = formHtml + (rows || '<div class="text-muted small">Tidak ada data admin.</div>');
+}
+
+async function submitNewAdminUser() {
+  const payload = {
+    action: 'addAdminUser',
+    id_admin: SESSION.id_admin,
+    nama_lengkap: (document.getElementById('newAdmNama')?.value || '').trim(),
+    username: (document.getElementById('newAdmUsername')?.value || '').trim().toLowerCase(),
+    pin: (document.getElementById('newAdmPin')?.value || '').trim(),
+    alias: (document.getElementById('newAdmAlias')?.value || '').trim(),
+    no_wa: (document.getElementById('newAdmWA')?.value || '').trim(),
+    role: document.getElementById('newAdmRole')?.value || '',
+    divisi: document.getElementById('newAdmDivisi')?.value || '',
+    rt_akses: document.getElementById('newAdmRT')?.value || 'RW 28'
+  };
+
+  if (!payload.nama_lengkap || !payload.username || !payload.pin || !payload.role) {
+    alert('Nama Lengkap, Username, PIN, dan Role wajib diisi!');
+    return;
+  }
+
+  const res = await api(payload, 'Menyimpan admin baru...', '', true);
+  if (res.ok) {
+    alert(res.msg || 'User admin berhasil ditambahkan!');
+    loadAdminUsersList();
+  } else {
+    alert(res.msg || 'Gagal menambah user admin.');
+  }
 }
 
 async function toggleAdminUser(target_id_admin, status_aktif, nama) {
