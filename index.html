@@ -109,6 +109,37 @@
     /* Spotlight Focus Blur */
     body.form-focus-active .card-app:not(.is-focused-card) { filter: blur(1.2px); opacity: 0.72; transition: filter 0.2s ease, opacity 0.2s ease; }
     .card-app.is-focused-card { box-shadow: 0 16px 38px rgba(2, 132, 199, 0.2); border-color: var(--brand-2); }
+    /* Responsif Tabel & Angka Keuangan di HP */
+.swal2-popup .table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.swal2-popup table td,
+.swal2-popup table th {
+  vertical-align: middle;
+}
+.swal2-popup table td.text-end,
+.swal2-popup table th.text-end,
+.text-rp-nowrap {
+  white-space: nowrap !important;
+}
+
+@media (max-width: 576px) {
+  .swal2-popup {
+    width: 95% !important;
+    padding: 1rem 0.75rem !important;
+  }
+  .swal2-title {
+    font-size: 1.15rem !important;
+  }
+  .swal2-popup table {
+    font-size: 0.78rem !important;
+  }
+  .swal2-popup table th,
+  .swal2-popup table td {
+    padding: 0.4rem 0.45rem !important;
+  }
+}
   </style>
 </head>
 <body>
