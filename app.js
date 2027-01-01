@@ -451,6 +451,17 @@ async function api(payload, loaderTitle = 'Memproses Data...', loaderSub = 'Moho
   }
 }
 
+function syncCameraFile(camInput, targetId, afterFnName) {
+  const target = document.getElementById(targetId);
+  if (!target || !camInput.files || !camInput.files[0]) return;
+  const dt = new DataTransfer();
+  dt.items.add(camInput.files[0]);
+  target.files = dt.files;
+
+  if (targetId === 'mFoto') setText('mFotoName', camInput.files[0].name || 'Foto dari kamera');
+  if (afterFnName === 'previewBuktiUpload') previewBuktiUpload(target);
+}
+
 function fileToBase64(file, maxWidth = 1280, maxHeight = 1280, quality = 0.72) {
   return new Promise((resolve, reject) => {
     if (!file) return resolve('');
