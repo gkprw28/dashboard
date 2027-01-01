@@ -2978,50 +2978,6 @@ async function handlePengeluaran(e) {
     loadDashboard();
   }
 }
-  
-
-  const res = await api(
-    {
-      action: 'submitPengeluaran',
-      id_admin: SESSION.id_admin,
-      id_cc: idCC,
-      rt,
-      metode,
-      nominal,
-      keterangan,
-      ref_type,
-      ref_id,
-      foto_base64: await fileToBase64(document.getElementById('exFoto').files[0])
-    },
-    'Menyimpan Pengeluaran...',
-    'Mengompres nota & mencatat kas keluar.',
-    true
-  );
-  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
-  if (res.ok) {
-    if (DASH) {
-      if (ccObj) ccObj.saldo = Math.max(0, saldoCC - nominal);
-      if (!Array.isArray(DASH.trxHistory)) DASH.trxHistory = [];
-      DASH.trxHistory.unshift({
-        ID_Transaksi: res.id || `TMP-${Date.now()}`,
-        Tanggal: new Date().toISOString().slice(0, 10),
-        ID_CC: idCC,
-        RT: rt,
-        Mode_Ref: 'PENGELUARAN',
-        Metode: metode,
-        Nominal_Rp: -nominal,
-        Status_Verif: 'APPROVED',
-        Keterangan: keterangan,
-        Ref_Type: ref_type,
-        Ref_ID: ref_id
-      });
-      syncOptimisticUI(false);
-    }
-    e.target.reset();
-    if (typeof syncExRefOptions === 'function') syncExRefOptions();
-    loadDashboard();
-  }
-}
 
 function syncMeterAwal() {
   const id = getSplitBlok('mBlokL', 'mBlokN'); if (!id) return;
