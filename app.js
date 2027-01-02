@@ -3654,15 +3654,17 @@ async function openSuratPreviewModal(idTiket, stage = 'SEKRETARIS') {
 
 function collectSuratDraftPayload() {
   return {
-    id_tiket: document.getElementById('spTiketId')?.value || _spMeta?.id_tiket || '',
+    id_tiket: document.getElementById('spIdTiket')?.value || '',
     jenis_surat: document.getElementById('spJenis')?.value || '',
+    tujuan_surat: document.getElementById('spTujuan')?.value || '',
+    alamat_tujuan: document.getElementById('spAlamatTujuan')?.value || '',
     lampiran: document.getElementById('spLampiran')?.value || '-',
-    nama_warga: document.getElementById('spNama')?.value || '',
+    nama_warga: document.getElementById('spNamaWarga')?.value || '',
     nik: document.getElementById('spNik')?.value || '',
     alamat: document.getElementById('spAlamat')?.value || '',
     keperluan: document.getElementById('spKeperluan')?.value || '',
     nama_ketua_rt: document.getElementById('spKetuaRT')?.value || '',
-    approval_level: document.getElementById('spLevel')?.value || 'RT_DAN_RW'
+    level_approval: document.getElementById('spLevel')?.value || 'RT_DAN_RW'
   };
 }
 
