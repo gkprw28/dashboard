@@ -3593,6 +3593,14 @@ function renderSuratLivePreview() {
   document.getElementById('pvTgl').textContent = `Purwosari, ${new Date().toLocaleDateString('id-ID')}`;
 
   const lvl = document.getElementById('spLevel')?.value || 'RT_DAN_RW';
+  const kopEl = document.getElementById('pvKopUtama');
+  if (kopEl) {
+    const rtNum = String(_spMeta?.rt || '').replace(/\D/g, '').padStart(2, '0');
+    kopEl.textContent = lvl === 'RT_ONLY'
+      ? `PENGURUS RUKUN TETANGGA ${rtNum} (RT${rtNum})`
+      : 'PENGURUS RUKUN WARGA (RW) 28';
+  }
+
   document.getElementById('pvColRW').style.opacity = lvl === 'RT_ONLY' ? '0.25' : '1';
 
   const pembukaEl = document.getElementById('pvPembuka');
@@ -3602,7 +3610,6 @@ function renderSuratLivePreview() {
       : `Pengurus ${_spMeta.rt} dan RW 28`;
     pembukaEl.textContent = `Yang bertanda tangan di bawah ini, ${pengurusTeks} Perumahan Grand Kencana Purwosari, menerangkan bahwa warga kami dengan identitas berikut ini benar berdomisili di wilayah kami:`;
   }
-  document.getElementById('pvColRW').style.opacity = lvl === 'RT_ONLY' ? '0.25' : '1';
 }
 
 async function openSuratPreviewModal(idTiket, stage = 'SEKRETARIS') {
