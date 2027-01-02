@@ -302,8 +302,26 @@
                 <div class="col-md-4"><label class="form-label small fw-semibold">Nama Pemilik</label><input type="text" class="form-control pm-input" id="pmNama" disabled required /></div>
                 <div class="col-md-4"><label class="form-label small fw-semibold">No. HP / WA</label><input type="text" class="form-control pm-input" id="pmHp" disabled required /></div>
                 <div class="col-md-4"><label class="form-label small fw-semibold">Tanggal Lahir</label><input type="text" class="form-control pm-input" id="pmDob" disabled placeholder="YYYY-MM-DD" required /></div>
-                <div class="col-md-6" id="wrapPmDocKtp"><label class="form-label small fw-semibold">KTP Pemilik</label><div id="prevPmKtp" class="mb-2"></div><input type="file" class="form-control pm-input" id="pmKtp" disabled accept="image/*" /></div>
-                <div class="col-md-6" id="wrapPmDocKk"><label class="form-label small fw-semibold">KK Pemilik</label><div id="prevPmKk" class="mb-2"></div><input type="file" class="form-control pm-input" id="pmKk" disabled accept="image/*" /></div>
+
+                <div class="col-md-6" id="wrapPmDocKtp">
+                  <label class="form-label small fw-semibold">KTP Pemilik (Gambar / PDF)</label>
+                  <div id="prevPmKtp" class="mb-2"></div>
+                  <div class="form-check mb-1">
+                    <input class="form-check-input pm-input" type="checkbox" id="chkPmKtpSama" disabled onchange="toggleDocSama('pmKtp', 'chkPmKtpSama')" />
+                    <label class="form-check-label small" for="chkPmKtpSama">Data KTP sama dengan sebelumnya</label>
+                  </div>
+                  <input type="file" class="form-control pm-input" id="pmKtp" disabled accept="image/*,.pdf" />
+                </div>
+
+                <div class="col-md-6" id="wrapPmDocKk">
+                  <label class="form-label small fw-semibold">KK Pemilik (Gambar / PDF)</label>
+                  <div id="prevPmKk" class="mb-2"></div>
+                  <div class="form-check mb-1">
+                    <input class="form-check-input pm-input" type="checkbox" id="chkPmKkSama" disabled onchange="toggleDocSama('pmKk', 'chkPmKkSama')" />
+                    <label class="form-check-label small" for="chkPmKkSama">Data KK sama dengan sebelumnya</label>
+                  </div>
+                  <input type="file" class="form-control pm-input" id="pmKk" disabled accept="image/*,.pdf" />
+                </div>
               </div>
               <div class="d-flex gap-2 mt-3 hidden" id="wrapPmActions">
                 <button type="submit" class="btn btn-brand">Simpan (Kirim Approval)</button>
@@ -339,8 +357,26 @@
                   <div class="col-md-4"><label class="form-label small fw-semibold">Tgl Lahir Penghuni</label><input type="date" class="form-control pg-input" id="pgDob" disabled required /></div>
                   <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Masuk</label><input type="date" class="form-control pg-input" id="pgMasuk" disabled /></div>
                   <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Keluar</label><input type="date" class="form-control pg-input" id="pgKeluar" disabled /></div>
-                  <div class="col-md-6"><label class="form-label small fw-semibold">KTP Penghuni</label><div id="prevPgKtp" class="mb-2"></div><input type="file" class="form-control pg-input" id="pgKtp" disabled accept="image/*" /></div>
-                  <div class="col-md-6"><label class="form-label small fw-semibold">KK Penghuni</label><div id="prevPgKk" class="mb-2"></div><input type="file" class="form-control pg-input" id="pgKk" disabled accept="image/*" /></div>
+
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">KTP Penghuni (Gambar / PDF)</label>
+                    <div id="prevPgKtp" class="mb-2"></div>
+                    <div class="form-check mb-1">
+                      <input class="form-check-input pg-input" type="checkbox" id="chkPgKtpSama" disabled onchange="toggleDocSama('pgKtp', 'chkPgKtpSama')" />
+                      <label class="form-check-label small" for="chkPgKtpSama">Data KTP sama dengan sebelumnya</label>
+                    </div>
+                    <input type="file" class="form-control pg-input" id="pgKtp" disabled accept="image/*,.pdf" />
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">KK Penghuni (Gambar / PDF)</label>
+                    <div id="prevPgKk" class="mb-2"></div>
+                    <div class="form-check mb-1">
+                      <input class="form-check-input pg-input" type="checkbox" id="chkPgKkSama" disabled onchange="toggleDocSama('pgKk', 'chkPgKkSama')" />
+                      <label class="form-check-label small" for="chkPgKkSama">Data KK sama dengan sebelumnya</label>
+                    </div>
+                    <input type="file" class="form-control pg-input" id="pgKk" disabled accept="image/*,.pdf" />
+                  </div>
                 </div>
               </div>
 

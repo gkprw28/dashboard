@@ -2755,8 +2755,21 @@ function syncOptimisticUI(isWarga = false) {
   isWarga ? renderWargaDashboard() : renderAdminDashboard();
 }
 
+function toggleDocSama(inputId, chkId) {
+  const isSama = !!document.getElementById(chkId)?.checked;
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.disabled = isSama;
+  if (isSama) input.value = '';
+}
+
 async function handleSubmitProfilPemilik(e) {
   e.preventDefault();
+  const ktpSama = !!document.getElementById('chkPmKtpSama')?.checked;
+  const kkSama = !!document.getElementById('chkPmKkSama')?.checked;
+  const fKtp = document.getElementById('pmKtp')?.files?.[0];
+  const fKk = document.getElementById('pmKk')?.files?.[0];
+
   const payloadData = {
     target_type: 'PEMILIK',
     nama: document.getElementById('pmNama').value,
@@ -2764,7 +2777,9 @@ async function handleSubmitProfilPemilik(e) {
     tgl_lahir: document.getElementById('pmDob').value,
     status_hunian: document.getElementById('chkKontrak')?.checked ? 'KONTRAK' : 'PEMILIK',
     penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
-    penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK'
+    penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK',
+    ktp_sama: ktpSama,
+    kk_sama: kkSama
   };
 
   const res = await api(
@@ -2774,11 +2789,11 @@ async function handleSubmitProfilPemilik(e) {
       id_rumah: SESSION.id_rumah,
       login_as: SESSION.login_as,
       ...payloadData,
-      ktp_base64: await fileToBase64(document.getElementById('pmKtp').files[0]),
-      kk_base64: await fileToBase64(document.getElementById('pmKk').files[0])
+      ktp_base64: (!ktpSama && fKtp) ? await fileToBase64(fKtp) : null,
+      kk_base64: (!kkSama && fKk) ? await fileToBase64(fKk) : null
     },
     'Mengajukan Perubahan Pemilik...',
-    'Mengompres dokumen & mengirim ke pengurus.',
+    'Memproses dokumen & mengirim ke pengurus.',
     true
   );
 
@@ -2804,6 +2819,11 @@ async function handleSubmitProfilPemilik(e) {
 
 async function handleSubmitProfilPenghuni(e) {
   e.preventDefault();
+  const ktpSama = !!document.getElementById('chkPgKtpSama')?.checked;
+  const kkSama = !!document.getElementById('chkPgKkSama')?.checked;
+  const fKtp = document.getElementById('pgKtp')?.files?.[0];
+  const fKk = document.getElementById('pgKk')?.files?.[0];
+
   const payloadData = {
     target_type: 'PENGHUNI',
     nama: document.getElementById('pgNama').value,
@@ -2813,7 +2833,9 @@ async function handleSubmitProfilPenghuni(e) {
     tgl_masuk: document.getElementById('pgMasuk').value,
     tgl_keluar: document.getElementById('pgKeluar').value,
     penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
-    penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK'
+    penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK',
+    ktp_sama: ktpSama,
+    kk_sama: kkSama
   };
 
   const res = await api(
@@ -2823,11 +2845,11 @@ async function handleSubmitProfilPenghuni(e) {
       id_rumah: SESSION.id_rumah,
       login_as: SESSION.login_as,
       ...payloadData,
-      ktp_base64: await fileToBase64(document.getElementById('pgKtp').files[0]),
-      kk_base64: await fileToBase64(document.getElementById('pgKk').files[0])
+      ktp_base64: (!ktpSama && fKtp) ? await fileToBase64(fKtp) : null,
+      kk_base64: (!kkSama && fKk) ? await fileToBase64(fKk) : null
     },
     'Mengajukan Perubahan Penghuni...',
-    'Mengompres dokumen & mengirim ke pengurus.',
+    'Memproses dokumen & mengirim ke pengurus.',
     true
   );
 
