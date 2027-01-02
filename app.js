@@ -1842,24 +1842,23 @@ async function handleMutasiKas(e) {
     return Swal.fire('Nominal Tidak Valid', 'Masukkan nominal lebih dari Rp 0.', 'warning');
   }
 
-  // Cek saldo metode asal (CASH / TRANSFER) sebelum pindah saldo
+  // Cek saldo metode asal per Cost Center (sinkron dengan backend submitMutasiKas)
   const isTunai = dari_metode === 'CASH';
-  const saldoAsal = DASH?.posisiKas
-    ? Number(isTunai ? DASH.posisiKas.cash?.saldo || 0 : DASH.posisiKas.transfer?.saldo || 0)
-    : (DASH?.trxHistory || []).reduce((sum, x) => {
-        if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
-        const m = String(x.Metode || '').toUpperCase();
-        const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
-        if (rowIsTunai !== isTunai) return sum;
-        const nom = Math.abs(Number(x.Nominal_Rp || 0));
-        return sum + (String(x.Tipe || '').toUpperCase() === 'KELUAR' ? -nom : nom);
-      }, 0);
+  const saldoAsal = (DASH?.trxHistory || []).reduce((sum, x) => {
+    if (String(x.Status_Verif || '').toUpperCase() !== 'APPROVED') return sum;
+    if (String(x.ID_CC || '').toUpperCase() !== String(id_cc || '').toUpperCase()) return sum;
+    const m = String(x.Metode || '').toUpperCase();
+    const rowIsTunai = m.includes('TUNAI') || m.includes('CASH');
+    if (rowIsTunai !== isTunai) return sum;
+    const nom = Math.abs(Number(x.Nominal_Rp || 0));
+    return sum + (String(x.Tipe || '').toUpperCase() === 'KELUAR' ? -nom : nom);
+  }, 0);
 
   if (saldoAsal <= 0 || nominal > saldoAsal) {
     return Swal.fire({
       icon: 'error',
       title: `Saldo ${dari_metode} Tidak Cukup!`,
-      html: `Saldo <strong>${dari_metode}</strong> saat ini hanya <strong>${rp(Math.max(0, saldoAsal))}</strong>.<br/>Tidak bisa memindahkan <strong>${rp(nominal)}</strong> ke <strong>${ke_metode}</strong>.`
+      html: `Saldo <strong>${dari_metode}</strong> di <strong>${id_cc}</strong> saat ini hanya <strong>${rp(Math.max(0, saldoAsal))}</strong>.<br/>Tidak bisa memindahkan <strong>${rp(nominal)}</strong> ke <strong>${ke_metode}</strong>.`
     });
   }
 
@@ -1873,13 +1872,10 @@ async function handleMutasiKas(e) {
   if (!conf.isConfirmed) return;
 
   const res = await api({
-    action: 'mutasiMetodeKas',
+    action: 'submitMutasiKas',
     id_admin: SESSION.id_admin,
     id_cc,
-    from_metode: dari_metode,
-    to_metode: ke_metode,
     dari_metode,
-    ke_metode,
     nominal,
     keterangan,
     foto_base64: await fileToBase64(document.getElementById('mkFoto').files[0])
