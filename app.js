@@ -2683,18 +2683,30 @@ function loadProfileCache() {
 function applyProfileToUI(p) {
   if (!p) return;
   PROFILE_CACHE = p;
-  const isPemilikLogin = p.login_as === 'PEMILIK', isKontrak = p.status_hunian === 'KONTRAK';
+  const isPemilikLogin = p.login_as === 'PEMILIK';
+  const statusHunian = p.status_hunian || 'DIHUNI_PEMILIK';
+
   if (document.getElementById('pmNama')) document.getElementById('pmNama').value = p.pemilik?.nama || '';
   if (document.getElementById('pmHp')) document.getElementById('pmHp').value = p.pemilik?.no_hp || '';
   if (document.getElementById('pmDob')) document.getElementById('pmDob').value = p.pemilik?.tgl_lahir || '';
-  showEl('badgePemilikMasked', !isPemilikLogin); showEl('btnEditPemilik', isPemilikLogin);
-  showEl('wrapPmDocKtp', isPemilikLogin); showEl('wrapPmDocKk', isPemilikLogin);
+
+  // Set dropdown Status Rumah di Card 1
+  const statusEl = document.getElementById('pmStatusRumah');
+  if (statusEl) {
+    statusEl.value = statusHunian;
+    statusEl.disabled = true; // default terkunci sampai klik Edit
+  }
+
+  showEl('badgePemilikMasked', !isPemilikLogin);
+  showEl('btnEditPemilik', isPemilikLogin);
+  showEl('wrapPmDocKtp', isPemilikLogin);
+  showEl('wrapPmDocKk', isPemilikLogin);
+
   if (isPemilikLogin) {
     setHtml('prevPmKtp', renderEmbedThumb(p.pemilik?.link_ktp, 'Lihat KTP Tersimpan'));
     setHtml('prevPmKk', renderEmbedThumb(p.pemilik?.link_kk, 'Lihat KK Tersimpan'));
   }
-  const chk = document.getElementById('chkKontrak');
-  if (chk) { chk.checked = isKontrak; chk.disabled = true; }
+
   if (document.getElementById('pPenanggungRT')) {
     document.getElementById('pPenanggungRT').value = p.penanggung_rt || 'PEMILIK';
     document.getElementById('pPenanggungRT').disabled = true;
@@ -2703,14 +2715,19 @@ function applyProfileToUI(p) {
     document.getElementById('pPenanggungHIPAM').value = p.penanggung_hipam || 'PEMILIK';
     document.getElementById('pPenanggungHIPAM').disabled = true;
   }
+
   if (document.getElementById('pgNama')) document.getElementById('pgNama').value = p.penghuni?.nama || '';
   if (document.getElementById('pgHp')) document.getElementById('pgHp').value = p.penghuni?.no_hp || '';
   if (document.getElementById('pgDob')) document.getElementById('pgDob').value = p.penghuni?.tgl_lahir || '';
   if (document.getElementById('pgMasuk')) document.getElementById('pgMasuk').value = p.penghuni?.tgl_masuk || '';
   if (document.getElementById('pgKeluar')) document.getElementById('pgKeluar').value = p.penghuni?.tgl_keluar || '';
+
   setHtml('prevPgKtp', renderEmbedThumb(p.penghuni?.link_ktp, 'Lihat KTP Penghuni'));
   setHtml('prevPgKk', renderEmbedThumb(p.penghuni?.link_kk, 'Lihat KK Penghuni'));
-  setCardEdit('pemilik', false); setCardEdit('penghuni', false); toggleFormKontrak();
+
+  setCardEdit('pemilik', false);
+  setCardEdit('penghuni', false);
+  handleChangeStatusRumah();
 }
 
 async function loadMyProfile() {
@@ -2730,12 +2747,13 @@ function setCardEdit(card, editing) {
   if (card === 'pemilik') {
     if (editing && !isPemilikLogin) return;
     document.querySelectorAll('.pm-input').forEach(el => { el.disabled = !editing; });
-    showEl('wrapPmActions', editing); showEl('btnEditPemilik', isPemilikLogin && !editing);
+    showEl('wrapPmActions', editing);
+    showEl('btnEditPemilik', isPemilikLogin && !editing);
   } else {
     document.querySelectorAll('.pg-input').forEach(el => { el.disabled = !editing; });
     document.querySelectorAll('.owner-only-input').forEach(el => { el.disabled = !(editing && isPemilikLogin); });
-    const chk = document.getElementById('chkKontrak'); if (chk) chk.disabled = !(editing && isPemilikLogin);
-    showEl('wrapPgActions', editing); showEl('btnEditPenghuni', !editing);
+    showEl('wrapPgActions', editing);
+    showEl('btnEditPenghuni', !editing);
   }
 }
 
@@ -2771,7 +2789,7 @@ async function handleSubmitProfilPemilik(e) {
     nama: document.getElementById('pmNama').value,
     no_hp: document.getElementById('pmHp').value,
     tgl_lahir: document.getElementById('pmDob').value,
-    status_hunian: document.getElementById('chkKontrak')?.checked ? 'KONTRAK' : 'PEMILIK',
+    status_hunian: document.getElementById('pmStatusRumah')?.value || 'DIHUNI_PEMILIK',
     penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
     penanggung_hipam: document.getElementById('pPenanggungHIPAM')?.value || 'PEMILIK',
     ktp_sama: ktpSama,
@@ -2809,6 +2827,7 @@ async function handleSubmitProfilPemilik(e) {
       syncOptimisticUI(true);
     }
     setCardEdit('pemilik', false);
+    handleChangeStatusRumah();
     loadDashboard();
   }
 }
@@ -2825,7 +2844,7 @@ async function handleSubmitProfilPenghuni(e) {
     nama: document.getElementById('pgNama').value,
     no_hp: document.getElementById('pgHp').value,
     tgl_lahir: document.getElementById('pgDob').value,
-    status_hunian: document.getElementById('chkKontrak')?.checked ? 'KONTRAK' : 'PEMILIK',
+    status_hunian: document.getElementById('pmStatusRumah')?.value || PROFILE_CACHE?.status_hunian || 'KONTRAK',
     tgl_masuk: document.getElementById('pgMasuk').value,
     tgl_keluar: document.getElementById('pgKeluar').value,
     penanggung_rt: document.getElementById('pPenanggungRT')?.value || 'PEMILIK',
@@ -3801,3 +3820,33 @@ document.getElementById('tJenis')?.addEventListener('change', (e) => {
   }
 });
 
+function handleChangeStatusRumah() {
+  const statusEl = document.getElementById('pmStatusRumah');
+  if (!statusEl) return;
+
+  const status = statusEl.value;
+  const needPenghuni = (status === 'KONTRAK' || status === 'DIHUNI_KELUARGA');
+
+  // Update badge & teks info di Card 2
+  const badge = document.getElementById('badgeStatusHunian');
+  const label = document.getElementById('labelStatusPenghuni');
+  if (badge) badge.textContent = status;
+
+  const labelMap = {
+    DIHUNI_PEMILIK: 'Dihuni Pemilik',
+    KONTRAK: 'Dikontrakkan',
+    KOSONG: 'Kosong',
+    SINGGAH: 'Singgah',
+    DIHUNI_KELUARGA: 'Dihuni Keluarga (Beda Nama)'
+  };
+  if (label) label.textContent = 'Status Hunian: ' + (labelMap[status] || status);
+
+  // Tampilkan/sembunyikan form penghuni & tombol editnya
+  const wrapForm = document.getElementById('wrapFormPenghuni');
+  const wrapPenanggung = document.getElementById('wrapPenanggung');
+  const btnEditPg = document.getElementById('btnEditPenghuni');
+
+  if (wrapForm) wrapForm.classList.toggle('hidden', !needPenghuni);
+  if (wrapPenanggung) wrapPenanggung.classList.toggle('hidden', !needPenghuni);
+  if (btnEditPg) btnEditPg.classList.toggle('hidden', !needPenghuni);
+}

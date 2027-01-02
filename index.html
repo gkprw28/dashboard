@@ -286,108 +286,141 @@
       </div>
 
       <!-- 5. PROFIL RUMAH (2 CARDBOARD) -->
-      <div id="wPageProfil" class="w-page hidden">
-        <!-- CARDBOARD 1: DATA PEMILIK -->
-        <div class="card-app">
-          <div class="card-app-header">
-            <span class="fw-bold"><i class="bi bi-shield-check me-2 text-success"></i>1. Data Pemilik Rumah</span>
-            <div class="d-flex gap-2 align-items-center">
-              <span class="badge bg-secondary rounded-pill hidden" id="badgePemilikMasked">Info Sensitif Disembunyikan</span>
-              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill hidden" id="btnEditPemilik" onclick="setCardEdit('pemilik', true)"><i class="bi bi-pencil-square me-1"></i>Edit Data Pemilik</button>
+        <div id="wPageProfil" class="w-page hidden">
+          <!-- CARDBOARD 1: DATA PEMILIK -->
+          <div class="card-app">
+            <div class="card-app-header">
+              <span class="fw-bold"><i class="bi bi-shield-check me-2 text-success"></i>1. Data Pemilik Rumah</span>
+              <div class="d-flex gap-2 align-items-center">
+                <span class="badge bg-secondary rounded-pill hidden" id="badgePemilikMasked">Info Sensitif Disembunyikan</span>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill hidden" id="btnEditPemilik" onclick="setCardEdit('pemilik', true)"><i class="bi bi-pencil-square me-1"></i>Edit Data Pemilik</button>
+              </div>
+            </div>
+            <div class="card-app-body">
+              <form onsubmit="handleSubmitProfilPemilik(event)">
+                <div class="row g-3">
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Nama Pemilik (Realisasi)</label>
+                    <input type="text" class="form-control pm-input" id="pmNama" disabled required />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">No. HP / WA</label>
+                    <input type="text" class="form-control pm-input" id="pmHp" disabled required />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Tanggal Lahir</label>
+                    <input type="text" class="form-control pm-input" id="pmDob" disabled placeholder="YYYY-MM-DD" required />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Status Rumah</label>
+                    <select class="form-select pm-input" id="pmStatusRumah" disabled onchange="handleChangeStatusRumah()" required>
+                      <option value="DIHUNI_PEMILIK">Dihuni Pemilik</option>
+                      <option value="KONTRAK">Dikontrakkan</option>
+                      <option value="KOSONG">Kosong</option>
+                      <option value="SINGGAH">Singgah</option>
+                      <option value="DIHUNI_KELUARGA">Dihuni Keluarga (Beda Nama)</option>
+                    </select>
+                  </div>
+
+                  <div class="col-md-6" id="wrapPmDocKtp">
+                    <label class="form-label small fw-semibold">KTP Pemilik (Gambar / PDF)</label>
+                    <div id="prevPmKtp" class="mb-2"></div>
+                    <div class="form-check mb-1">
+                      <input class="form-check-input pm-input" type="checkbox" id="chkPmKtpSama" disabled onchange="toggleDocSama('pmKtp', 'chkPmKtpSama')" />
+                      <label class="form-check-label small" for="chkPmKtpSama">Data KTP sama dengan sebelumnya</label>
+                    </div>
+                    <input type="file" class="form-control pm-input" id="pmKtp" disabled accept="image/*,.pdf" />
+                  </div>
+
+                  <div class="col-md-6" id="wrapPmDocKk">
+                    <label class="form-label small fw-semibold">KK Pemilik (Gambar / PDF)</label>
+                    <div id="prevPmKk" class="mb-2"></div>
+                    <div class="form-check mb-1">
+                      <input class="form-check-input pm-input" type="checkbox" id="chkPmKkSama" disabled onchange="toggleDocSama('pmKk', 'chkPmKkSama')" />
+                      <label class="form-check-label small" for="chkPmKkSama">Data KK sama dengan sebelumnya</label>
+                    </div>
+                    <input type="file" class="form-control pm-input" id="pmKk" disabled accept="image/*,.pdf" />
+                  </div>
+                </div>
+                <div class="d-flex gap-2 mt-3 hidden" id="wrapPmActions">
+                  <button type="submit" class="btn btn-brand">Simpan (Kirim Approval)</button>
+                  <button type="button" class="btn btn-outline-secondary rounded-3" onclick="setCardEdit('pemilik', false)">Batal</button>
+                </div>
+              </form>
             </div>
           </div>
-          <div class="card-app-body">
-            <form onsubmit="handleSubmitProfilPemilik(event)">
-              <div class="row g-3">
-                <div class="col-md-4"><label class="form-label small fw-semibold">Nama Pemilik</label><input type="text" class="form-control pm-input" id="pmNama" disabled required /></div>
-                <div class="col-md-4"><label class="form-label small fw-semibold">No. HP / WA</label><input type="text" class="form-control pm-input" id="pmHp" disabled required /></div>
-                <div class="col-md-4"><label class="form-label small fw-semibold">Tanggal Lahir</label><input type="text" class="form-control pm-input" id="pmDob" disabled placeholder="YYYY-MM-DD" required /></div>
 
-                <div class="col-md-6" id="wrapPmDocKtp">
-                  <label class="form-label small fw-semibold">KTP Pemilik (Gambar / PDF)</label>
-                  <div id="prevPmKtp" class="mb-2"></div>
-                  <div class="form-check mb-1">
-                    <input class="form-check-input pm-input" type="checkbox" id="chkPmKtpSama" disabled onchange="toggleDocSama('pmKtp', 'chkPmKtpSama')" />
-                    <label class="form-check-label small" for="chkPmKtpSama">Data KTP sama dengan sebelumnya</label>
+          <!-- CARDBOARD 2: DATA PENGHUNI -->
+          <div class="card-app">
+            <div class="card-app-header">
+              <span class="fw-bold"><i class="bi bi-people-fill me-2 text-primary"></i>2. Data Penghuni Aktual & Penanggung Tagihan</span>
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="btnEditPenghuni" onclick="setCardEdit('penghuni', true)"><i class="bi bi-pencil-square me-1"></i>Edit Data Penghuni</button>
+            </div>
+            <div class="card-app-body">
+              <form onsubmit="handleSubmitProfilPenghuni(event)">
+                <div class="p-3 bg-light rounded-3 border mb-3 d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-bold small" id="labelStatusPenghuni">Status Hunian: Dihuni Pemilik</div>
+                    <div class="small text-muted" id="noteKontrakHak">Data penghuni hanya perlu diisi jika status rumah <b>Dikontrakkan</b> atau <b>Dihuni Keluarga (Beda Nama)</b>.</div>
                   </div>
-                  <input type="file" class="form-control pm-input" id="pmKtp" disabled accept="image/*,.pdf" />
+                  <span class="badge bg-secondary rounded-pill" id="badgeStatusHunian">DIHUNI_PEMILIK</span>
                 </div>
 
-                <div class="col-md-6" id="wrapPmDocKk">
-                  <label class="form-label small fw-semibold">KK Pemilik (Gambar / PDF)</label>
-                  <div id="prevPmKk" class="mb-2"></div>
-                  <div class="form-check mb-1">
-                    <input class="form-check-input pm-input" type="checkbox" id="chkPmKkSama" disabled onchange="toggleDocSama('pmKk', 'chkPmKkSama')" />
-                    <label class="form-check-label small" for="chkPmKkSama">Data KK sama dengan sebelumnya</label>
+                <div class="row g-3 mb-3 p-3 bg-info-subtle rounded-3 border border-info-subtle" id="wrapPenanggung">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Penanggung Iuran RT</label>
+                    <select class="form-select owner-only-input" id="pPenanggungRT">
+                      <option value="PEMILIK">Pemilik</option>
+                      <option value="PENGHUNI">Penghuni</option>
+                    </select>
                   </div>
-                  <input type="file" class="form-control pm-input" id="pmKk" disabled accept="image/*,.pdf" />
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Penanggung HIPAM</label>
+                    <select class="form-select owner-only-input" id="pPenanggungHIPAM">
+                      <option value="PEMILIK">Pemilik</option>
+                      <option value="PENGHUNI">Penghuni</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div class="d-flex gap-2 mt-3 hidden" id="wrapPmActions">
-                <button type="submit" class="btn btn-brand">Simpan (Kirim Approval)</button>
-                <button type="button" class="btn btn-outline-secondary rounded-3" onclick="setCardEdit('pemilik', false)">Batal</button>
-              </div>
-            </form>
+
+                <div id="wrapFormPenghuni">
+                  <div class="row g-3">
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Nama Penghuni</label><input type="text" class="form-control pg-input" id="pgNama" disabled required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">No. HP / WA Penghuni</label><input type="tel" class="form-control pg-input" id="pgHp" disabled required /></div>
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Tgl Lahir Penghuni</label><input type="date" class="form-control pg-input" id="pgDob" disabled required /></div>
+                    <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Masuk</label><input type="date" class="form-control pg-input" id="pgMasuk" disabled /></div>
+                    <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Keluar</label><input type="date" class="form-control pg-input" id="pgKeluar" disabled /></div>
+
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">KTP Penghuni (Gambar / PDF)</label>
+                      <div id="prevPgKtp" class="mb-2"></div>
+                      <div class="form-check mb-1">
+                        <input class="form-check-input pg-input" type="checkbox" id="chkPgKtpSama" disabled onchange="toggleDocSama('pgKtp', 'chkPgKtpSama')" />
+                        <label class="form-check-label small" for="chkPgKtpSama">Data KTP sama dengan sebelumnya</label>
+                      </div>
+                      <input type="file" class="form-control pg-input" id="pgKtp" disabled accept="image/*,.pdf" />
+                    </div>
+
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">KK Penghuni (Gambar / PDF)</label>
+                      <div id="prevPgKk" class="mb-2"></div>
+                      <div class="form-check mb-1">
+                        <input class="form-check-input pg-input" type="checkbox" id="chkPgKkSama" disabled onchange="toggleDocSama('pgKk', 'chkPgKkSama')" />
+                        <label class="form-check-label small" for="chkPgKkSama">Data KK sama dengan sebelumnya</label>
+                      </div>
+                      <input type="file" class="form-control pg-input" id="pgKk" disabled accept="image/*,.pdf" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3 hidden" id="wrapPgActions">
+                  <button type="submit" class="btn btn-brand">Simpan (Kirim Approval)</button>
+                  <button type="button" class="btn btn-outline-secondary rounded-3" onclick="setCardEdit('penghuni', false)">Batal</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
-
-        <!-- CARDBOARD 2: STATUS RUMAH DIKONTRAKKAN & DATA PENGHUNI -->
-        <div class="card-app">
-          <div class="card-app-header">
-            <span class="fw-bold"><i class="bi bi-people-fill me-2 text-primary"></i>2. Status Rumah & Data Penghuni Kontrak</span>
-            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="btnEditPenghuni" onclick="setCardEdit('penghuni', true)"><i class="bi bi-pencil-square me-1"></i>Edit Data Penghuni</button>
-          </div>
-          <div class="card-app-body">
-            <form onsubmit="handleSubmitProfilPenghuni(event)">
-              <div class="form-check form-switch mb-3 p-3 bg-light rounded-3 border">
-                <input class="form-check-input ms-0 me-2" type="checkbox" id="chkKontrak" onchange="toggleFormKontrak()" />
-                <label class="form-check-label fw-bold" for="chkKontrak">Rumah sedang dikontrakkan</label>
-                <div class="small text-muted" id="noteKontrakHak">Hanya Pemilik yang dapat mengubah status kontrak & penanggung tagihan.</div>
-              </div>
-
-              <div class="row g-3 mb-3 p-3 bg-info-subtle rounded-3 border border-info-subtle" id="wrapPenanggung">
-                <div class="col-md-6"><label class="form-label small fw-semibold">Penanggung Iuran RT</label><select class="form-select owner-only-input" id="pPenanggungRT"><option value="PEMILIK">Pemilik</option><option value="PENGHUNI">Penghuni</option></select></div>
-                <div class="col-md-6"><label class="form-label small fw-semibold">Penanggung HIPAM</label><select class="form-select owner-only-input" id="pPenanggungHIPAM"><option value="PEMILIK">Pemilik</option><option value="PENGHUNI">Penghuni</option></select></div>
-              </div>
-
-              <div id="wrapFormPenghuni">
-                <div class="row g-3">
-                  <div class="col-md-4"><label class="form-label small fw-semibold">Nama Penghuni</label><input type="text" class="form-control pg-input" id="pgNama" disabled required /></div>
-                  <div class="col-md-4"><label class="form-label small fw-semibold">No. HP / WA Penghuni</label><input type="tel" class="form-control pg-input" id="pgHp" disabled required /></div>
-                  <div class="col-md-4"><label class="form-label small fw-semibold">Tgl Lahir Penghuni</label><input type="date" class="form-control pg-input" id="pgDob" disabled required /></div>
-                  <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Masuk</label><input type="date" class="form-control pg-input" id="pgMasuk" disabled /></div>
-                  <div class="col-md-6"><label class="form-label small fw-semibold">Tanggal Keluar</label><input type="date" class="form-control pg-input" id="pgKeluar" disabled /></div>
-
-                  <div class="col-md-6">
-                    <label class="form-label small fw-semibold">KTP Penghuni (Gambar / PDF)</label>
-                    <div id="prevPgKtp" class="mb-2"></div>
-                    <div class="form-check mb-1">
-                      <input class="form-check-input pg-input" type="checkbox" id="chkPgKtpSama" disabled onchange="toggleDocSama('pgKtp', 'chkPgKtpSama')" />
-                      <label class="form-check-label small" for="chkPgKtpSama">Data KTP sama dengan sebelumnya</label>
-                    </div>
-                    <input type="file" class="form-control pg-input" id="pgKtp" disabled accept="image/*,.pdf" />
-                  </div>
-
-                  <div class="col-md-6">
-                    <label class="form-label small fw-semibold">KK Penghuni (Gambar / PDF)</label>
-                    <div id="prevPgKk" class="mb-2"></div>
-                    <div class="form-check mb-1">
-                      <input class="form-check-input pg-input" type="checkbox" id="chkPgKkSama" disabled onchange="toggleDocSama('pgKk', 'chkPgKkSama')" />
-                      <label class="form-check-label small" for="chkPgKkSama">Data KK sama dengan sebelumnya</label>
-                    </div>
-                    <input type="file" class="form-control pg-input" id="pgKk" disabled accept="image/*,.pdf" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-flex gap-2 mt-3 hidden" id="wrapPgActions">
-                <button type="submit" class="btn btn-brand">Simpan (Kirim Approval)</button>
-                <button type="button" class="btn btn-outline-secondary rounded-3" onclick="setCardEdit('penghuni', false)">Batal</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
 
       <!-- HERO BOTTOM NAVBAR -->
       <nav class="hero-bottom-nav">
