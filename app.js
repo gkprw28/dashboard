@@ -2123,8 +2123,19 @@ function openDetailProject(id_project) {
       ${spsList.length ? `<ul class="small mb-0 ps-3">${spsList.map(x => `<li><strong>${x.Nama_Donatur}</strong>: ${x.Nama_Barang_Jasa} (${x.Qty} ${x.Satuan}) — ${rp(x.Est_Nilai_Rp)} ${x.ID_LKB_Ref ? `<span class="badge bg-info-subtle text-info">${x.ID_LKB_Ref}</span>` : ''} ${x.Link_Bukti ? `<a href="${x.Link_Bukti}" target="_blank" rel="noopener" class="ms-1">[Foto]</a>` : ''}</li>`).join('')}</ul>` : '<span class="small text-muted">Belum ada sumbangan SPS untuk project ini.</span>'}
     </div>
     ${getRefExpenseSummaryHtml('PROJECT', p.ID_Project, p.Est_Anggaran_Rp || 0)}`;
-  const footer = `<button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button><button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button><button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>`;
-  showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
+    const linkProposal = String(p.Link_Dok_PROPOSAL || '').trim();
+    const linkSuratIzin = String(p.Link_Dok_SURAT_IZIN || '').trim();
+
+    const btnProposal = linkProposal
+      ? `<a href="${linkProposal}" target="_blank" rel="noopener" class="btn btn-success rounded-pill px-3"><i class="bi bi-eye me-1"></i>Preview Proposal</a>`
+      : `<button class="btn btn-primary rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','PROPOSAL')"><i class="bi bi-file-earmark-richtext me-1"></i>Proposal (Drive)</button>`;
+
+    const btnSuratIzin = linkSuratIzin
+      ? `<a href="${linkSuratIzin}" target="_blank" rel="noopener" class="btn btn-outline-success rounded-pill px-3"><i class="bi bi-eye me-1"></i>Preview Surat Izin</a>`
+      : `<button class="btn btn-outline-dark rounded-pill px-3" onclick="generateDocProjectToDrive('${id_project}','SURAT_IZIN')"><i class="bi bi-file-earmark-text me-1"></i>Surat Izin (Drive)</button>`;
+
+    const footer = `${btnProposal}${btnSuratIzin}<button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>`;
+    showModalPreview(`<i class="bi bi-kanban me-2"></i>${p.Nama_Project}`, html, footer);
 }
 
 async function handleApproveProject(id_project, stage, decision) {
@@ -2202,9 +2213,37 @@ async function handleApproveProject(id_project, stage, decision) {
 
 async function generateDocProjectToDrive(id_project, mode) {
   const rek = REKENING_TUJUAN.DEFAULT || { bank: 'BCA', no_rek: '-', atas_nama: 'Kas RW 28 Grand Kencana' };
-  const res = await api({ action: 'generateDocProjectDrive', id_admin: SESSION.id_admin, id_project, mode, bank: rek.bank, no_rek: rek.no_rek, atas_nama: rek.atas_nama }, 'Membuat Google Docs di Drive...', 'Mengisi template, RAB dinamis, TTD & stempel resmi.', true);
-  if (res.ok && res.url) Swal.fire({ icon: 'success', title: 'Dokumen Berhasil Dibuat!', html: `<div class="small mb-2">${res.msg}</div><a href="${res.url}" target="_blank" rel="noopener" class="btn btn-primary rounded-pill px-4"><i class="bi bi-google me-1"></i>Buka di Google Docs</a>`, showConfirmButton: false, showCloseButton: true });
-  else Swal.fire('Gagal', res.msg || 'Gagal membuat dokumen.', 'error');
+  const res = await api({
+    action: 'generateDocProjectDrive',
+    id_admin: SESSION.id_admin,
+    id_project,
+    mode,
+    bank: rek.bank,
+    no_rek: rek.no_rek,
+    atas_nama: rek.atas_nama
+  }, 'Membuat Google Docs di Drive...', 'Mengisi template, RAB dinamis, TTD & stempel resmi.', true);
+
+  if (res.ok && res.url) {
+    Swal.fire({
+      icon: 'success',
+      title: 'Dokumen Berhasil Dibuat!',
+      html: `<div class="small mb-2">${res.msg}</div><a href="${res.url}" target="_blank" rel="noopener" class="btn btn-primary rounded-pill px-4"><i class="bi bi-google me-1"></i>Buka di Google Docs</a>`,
+      showConfirmButton: false,
+      showCloseButton: true
+    });
+    loadDashboard(); // biar state link dokumen terbaru langsung masuk & tombol berubah jadi Preview
+  } else if (res.alreadyExists && res.url) {
+    Swal.fire({
+      icon: 'info',
+      title: 'Dokumen Sudah Ada',
+      html: `<div class="small mb-2">${res.msg}</div><a href="${res.url}" target="_blank" rel="noopener" class="btn btn-outline-primary rounded-pill px-4"><i class="bi bi-eye me-1"></i>Preview Dokumen</a>`,
+      showConfirmButton: false,
+      showCloseButton: true
+    });
+    loadDashboard();
+  } else {
+    Swal.fire('Gagal', res.msg || 'Gagal membuat dokumen.', 'error');
+  }
 }
 
 async function promptRealisasiProject(id_project, nama) {
