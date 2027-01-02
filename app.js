@@ -8,9 +8,9 @@ const ADMIN_TOKEN = '28';
 
 // ==================== KONFIGURASI REKENING & KONTAK ====================
 const REKENING_TUJUAN = {
-  IURAN_RT: { bank: 'BCA', no_rek: '1234567890', atas_nama: 'Kas RT/RW 28 Grand Kencana', qris_url: '' },
-  HIPAM: { bank: 'BRI', no_rek: '0987654321', atas_nama: 'Pengelola HIPAM RW 28', qris_url: '' },
-  DEFAULT: { bank: 'BCA', no_rek: '1234567890', atas_nama: 'Kas RT/RW 28 Grand Kencana', qris_url: '' }
+  IURAN_RT: { bank: 'BNI', no_rek: '1888736032', atas_nama: 'Bahrul Ulum', qris_url: '' },
+  HIPAM: { bank: 'Top Up DANA', no_rek: '083153883779', atas_nama: 'Alvia', qris_url: '' },
+  DEFAULT: { bank: 'BNI', no_rek: '1888736032', atas_nama: 'Bahrul Ulum', qris_url: '' }
 };
 
 const KONTAK_PENTING = [
