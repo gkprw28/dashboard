@@ -2684,16 +2684,20 @@ function applyProfileToUI(p) {
   if (!p) return;
   PROFILE_CACHE = p;
   const isPemilikLogin = p.login_as === 'PEMILIK';
-  const statusHunian = p.status_hunian || 'DIHUNI_PEMILIK';
+
+  // Normalisasi status hunian biar cocok dengan <option value="...">
+  let statusHunian = String(p.status_hunian || 'DIHUNI_PEMILIK').trim().toUpperCase();
+  if (statusHunian === 'PEMILIK') statusHunian = 'DIHUNI_PEMILIK';
 
   if (document.getElementById('pmNama')) document.getElementById('pmNama').value = p.pemilik?.nama || '';
   if (document.getElementById('pmHp')) document.getElementById('pmHp').value = p.pemilik?.no_hp || '';
   if (document.getElementById('pmDob')) document.getElementById('pmDob').value = p.pemilik?.tgl_lahir || '';
 
-  // Set dropdown Status Rumah di Card 1
+  // Set dropdown Status Rumah di Card 1 (pastikan selalu valid, tidak kosong)
   const statusEl = document.getElementById('pmStatusRumah');
   if (statusEl) {
-    statusEl.value = statusHunian;
+    const validOptions = [...statusEl.options].map(o => o.value);
+    statusEl.value = validOptions.includes(statusHunian) ? statusHunian : 'DIHUNI_PEMILIK';
     statusEl.disabled = true; // default terkunci sampai klik Edit
   }
 
