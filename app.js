@@ -135,11 +135,26 @@ function isFinalClosedStatus(st) {
 
 function getStatusBadgeClass(st) {
   const s = String(st || '').toUpperCase();
-  if (isFinalClosedStatus(s)) return 'bg-danger text-white';
-  if (s === 'APPROVED' || s === 'SELESAI' || s === 'LUNAS') return 'bg-success text-white';
-  if (s === 'BELUM_VALIDASI') return 'bg-secondary text-white';
-  if (s === 'PENDING' || s === 'PENDING_SEKRETARIS' || s === 'PENDING_RT' || s === 'PENDING_RW' || s === 'PROSES') return 'bg-warning text-dark';
-  return 'bg-info-subtle text-info';
+  if (s === 'SELESAI' || s === 'APPROVED') return 'bg-success';
+  if (s === 'PROSES_SEKRETARIS') return 'bg-primary';
+  if (s === 'PENDING_RT') return 'bg-warning text-dark';
+  if (s === 'PENDING_RW') return 'bg-info text-dark';
+  if (s === 'DITOLAK' || s === 'REJECTED') return 'bg-danger';
+  if (s === 'DIBATALKAN' || s === 'CANCELLED' || s === 'VOID') return 'bg-dark';
+  return 'bg-secondary';
+}
+
+function getStatusLabelWarga(st) {
+  const s = String(st || '').toUpperCase();
+  if (s === 'BARU') return 'Menunggu Sekretaris';
+  if (s === 'PROSES_SEKRETARIS') return 'Diproses Sekretaris';
+  if (s === 'PENDING_RT') return 'Menunggu Approval RT';
+  if (s === 'PENDING_RW') return 'Menunggu Approval RW';
+  if (s === 'SELESAI') return 'Selesai';
+  if (s === 'DITOLAK' || s === 'REJECTED') return 'Ditolak';
+  if (s === 'DIBATALKAN' || s === 'CANCELLED') return 'Dibatalkan';
+  if (s === 'VOID') return 'Void (Dibatalkan Pengurus)';
+  return s || '-';
 }
 
 function extractTrxReason(t) {
@@ -1119,13 +1134,17 @@ function renderWargaDashboard() {
     addDot('profil', kd && !kd.isComplete);
 
     const tkt = DASH?.myTiket || [];
-    setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => {
-      const st = String(k.Status || '').toUpperCase(), jn = String(k.Jenis || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
-      const dlBtn = (jn === 'SURAT' && st === 'SELESAI' && k.Link_PDF_Surat)
-        ? `<a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-success rounded-pill"><i class="bi bi-download me-1"></i>Download</a>`
-        : '';
-      return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${dlBtn}${(!isClosed && (st === 'BARU' || st === 'PENDING_SEKRETARIS')) ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
-    }).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+      setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => {
+        const st = String(k.Status || '').toUpperCase(), jn = String(k.Jenis || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
+        const dlBtn = (jn === 'SURAT' && st === 'SELESAI' && k.Link_PDF_Surat)
+          ? `<a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-success rounded-pill"><i class="bi bi-download me-1"></i>Download</a>`
+          : '';
+        const infoTambahan = [
+          k.No_Surat ? `No: ${k.No_Surat}` : '',
+          k.Catatan_Pengurus || ''
+        ].filter(Boolean).join(' • ');
+        return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan || k.Judul || '-'}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}${infoTambahan ? ` • ${infoTambahan}` : ''}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${getStatusLabelWarga(st)}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${dlBtn}${(!isClosed && (st === 'BARU' || st === 'PENDING_SEKRETARIS')) ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
+      }).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
 
     const upd = DASH?.myUpdateData || [];
     setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => {
