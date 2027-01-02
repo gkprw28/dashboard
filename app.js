@@ -124,9 +124,36 @@ function renderEmbedBlock(url, label = 'Buka Lampiran di Tab Baru', btnClass = '
   return `<div class="mb-2"><img src="${toEmbedImgUrl(url)}" class="embed-img-preview mb-2" alt="Lampiran" onerror="this.style.display='none'" /><div><a href="${url}" target="_blank" rel="noopener" class="btn btn-sm ${btnClass} rounded-pill"><i class="bi bi-box-arrow-up-right me-1"></i>${label}</a></div></div>`;
 }
 
-function renderEmbedThumb(url, label = 'Lihat Dokumen') {
-  if (!url) return '<span class="small text-muted">Belum ada dokumen</span>';
-  return `<div><img src="${toEmbedImgUrl(url)}" class="doc-thumb mb-1" alt="${label}" onerror="this.style.display='none'" /><div><a href="${url}" target="_blank" rel="noopener" class="small"><i class="bi bi-box-arrow-up-right me-1"></i>${label}</a></div></div>`;
+function extractDriveFileId(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  const m1 = s.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+  if (m1) return m1[1];
+  const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
+  if (m2) return m2[1];
+  return '';
+}
+
+function renderEmbedThumb(url, label = 'Dokumen') {
+  const u = String(url || '').trim();
+  if (!u || u === '-') return `<span class="text-muted small fst-italic">-</span>`;
+
+  const fileId = extractDriveFileId(u);
+  if (!fileId) {
+    return `<a href="${u}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2">Buka ${label}</a>`;
+  }
+
+  const previewUrl = `https://drive.google.com/file/d/${fileId}/preview`;
+  return `
+    <div class="border rounded-2 overflow-hidden bg-light" style="min-width: 180px;">
+      <iframe src="${previewUrl}" style="width: 100%; height: 150px; border: 0; display: block;" allow="autoplay" loading="lazy"></iframe>
+      <div class="d-flex justify-content-between align-items-center px-2 py-1 bg-white border-top">
+        <span class="small text-muted" style="font-size: 0.72rem;">${label}</span>
+        <a href="${u}" target="_blank" rel="noopener" class="small text-decoration-none" style="font-size: 0.72rem;">
+          <i class="bi bi-box-arrow-up-right"></i> Perbesar
+        </a>
+      </div>
+    </div>`;
 }
 
 function isFinalClosedStatus(st) {
@@ -3755,3 +3782,4 @@ document.getElementById('tJenis')?.addEventListener('change', (e) => {
     document.getElementById('tNamaPemohon').value = SESSION.nama || '';
   }
 });
+
