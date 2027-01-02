@@ -3654,6 +3654,7 @@ async function openSuratPreviewModal(idTiket, stage = 'SEKRETARIS') {
 
 function collectSuratDraftPayload() {
   return {
+    id_tiket: document.getElementById('spTiketId')?.value || _spMeta?.id_tiket || '',
     jenis_surat: document.getElementById('spJenis')?.value || '',
     lampiran: document.getElementById('spLampiran')?.value || '-',
     nama_warga: document.getElementById('spNama')?.value || '',
