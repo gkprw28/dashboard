@@ -264,6 +264,16 @@
             <form onsubmit="handleSubmitTiket(event)">
               <div class="row g-3">
                 <div class="col-md-4"><label class="form-label small fw-semibold">Jenis</label><select class="form-select" id="tJenis" onchange="toggleJenisSurat()"><option value="LAPORAN">Laporan Lingkungan</option><option value="SURAT">Surat Pengantar RT/RW</option><option value="LAPOR_TAMU">Lapor Tamu / Tukang 1x24 Jam</option></select></div>
+                <div id="wrapSuratWargaFields" class="row g-2 mb-2 d-none">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Atas Nama (Sesuai KTP)</label>
+                    <input type="text" id="tNamaPemohon" class="form-control form-control-sm" placeholder="Contoh: A. Bayu Kurniawan">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">NIK (16 Digit)</label>
+                    <input type="text" id="tNikPemohon" class="form-control form-control-sm" maxlength="16" placeholder="Contoh: 3514xxxxxxxxxxxx">
+                  </div>
+                </div>
                 <div class="col-md-8 hidden" id="wrapJenisSurat"><label class="form-label small fw-semibold">Pilih Jenis / Tujuan Surat</label><select class="form-select" id="tJenisSurat" onchange="syncJudulSurat()"><option value="">-- Pilih Jenis Surat --</option><option value="Surat Pengantar Pembuatan / Perpanjangan KTP">KTP</option><option value="Surat Pengantar Pembuatan / Perubahan KK">KK</option><option value="Surat Keterangan Domisili">Domisili</option><option value="Surat Keterangan Tidak Mampu (SKTM)">SKTM</option><option value="Surat Keterangan Usaha (SKU)">SKU</option><option value="Surat Pengantar SKCK">SKCK</option><option value="Surat Pengantar Nikah (N1/N2/N4)">Nikah</option><option value="Surat Keterangan Kelahiran">Kelahiran</option><option value="Surat Keterangan Kematian">Kematian</option><option value="Surat Keterangan Pindah / Datang">Pindah / Datang</option><option value="Surat Izin Keramaian">Izin Keramaian</option><option value="Surat Pengantar Kehilangan">Kehilangan</option><option value="Surat Keterangan Belum Menikah">Belum Menikah</option><option value="Lainnya">Lainnya</option></select></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Judul / Keperluan</label><input type="text" class="form-control" id="tJudul" required /></div>
                 <div class="col-12"><label class="form-label small fw-semibold">Deskripsi</label><textarea class="form-control" id="tDesc" rows="3" required></textarea></div>
@@ -719,10 +729,6 @@
                   <textarea id="spKeperluan" rows="2" class="form-control form-control-sm sp-live"></textarea>
                 </div>
                 <div class="row g-2 mb-2">
-                  <div class="col-6">
-                    <label class="form-label small fw-bold">No. WA Pemohon</label>
-                    <input type="text" id="spWa" class="form-control form-control-sm sp-live">
-                  </div>
                   <div class="col-6">
                     <label class="form-label small fw-bold">Nama Ketua RT</label>
                     <input type="text" id="spKetuaRT" class="form-control form-control-sm sp-live">

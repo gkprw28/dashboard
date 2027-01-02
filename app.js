@@ -2854,8 +2854,18 @@ async function handleSubmitTiket(e) {
   const deskripsi = document.getElementById('tDesc').value;
   const foto_base64 = await fileToBase64(document.getElementById('tFoto').files[0]);
 
+  const nama_pemohon = document.getElementById('tNamaPemohon')?.value.trim() || '';
+  const nik_pemohon = document.getElementById('tNikPemohon')?.value.trim() || '';
+    if (String(jenis || '').toUpperCase() === 'SURAT') {
+    if (!nama_pemohon) {
+      return Swal.fire('Wajib Diisi', 'Atas Nama pemohon (sesuai KTP) wajib diisi.', 'warning');
+    }
+    if (!/^\d{16}$/.test(nik_pemohon)) {
+      return Swal.fire('NIK Tidak Valid', 'NIK pemohon wajib diisi 16 digit angka.', 'warning');
+    }
+  }
   const res = await api(
-    { action: 'submitTiket', id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis, judul, deskripsi, foto_base64 },
+    { action: 'submitTiket', id_rumah: SESSION.id_rumah, rt: SESSION.rt, jenis, judul, deskripsi, foto_base64, nama_pemohon, nik_pemohon },
     'Mengirim Pengajuan...',
     'Mengompres lampiran & menyimpan data.',
     true
@@ -2877,6 +2887,7 @@ async function handleSubmitTiket(e) {
       syncOptimisticUI(true);
     }
     e.target.reset();
+    document.getElementById('wrapSuratWargaFields')?.classList.add('d-none');
     toggleJenisSurat();
     loadDashboard();
   }
@@ -3556,7 +3567,6 @@ function renderSuratLivePreview() {
   document.getElementById('pvNik').textContent = g('spNik');
   document.getElementById('pvAlamat').textContent = g('spAlamat');
   document.getElementById('pvKeperluan').textContent = g('spKeperluan');
-  document.getElementById('pvWa').textContent = g('spWa');
   document.getElementById('pvKetuaRT').textContent = g('spKetuaRT');
   document.getElementById('pvNomor').textContent = _spMeta.nomor_surat_preview || '(Otomatis saat Approve)';
   document.getElementById('pvRtScope').textContent = `Ketua ${_spMeta.rt}`;
@@ -3564,6 +3574,15 @@ function renderSuratLivePreview() {
   document.getElementById('pvTgl').textContent = `Purwosari, ${new Date().toLocaleDateString('id-ID')}`;
 
   const lvl = document.getElementById('spLevel')?.value || 'RT_DAN_RW';
+  document.getElementById('pvColRW').style.opacity = lvl === 'RT_ONLY' ? '0.25' : '1';
+
+  const pembukaEl = document.getElementById('pvPembuka');
+  if (pembukaEl) {
+    const pengurusTeks = lvl === 'RT_ONLY'
+      ? `Pengurus ${_spMeta.rt}`
+      : `Pengurus ${_spMeta.rt} dan RW 28`;
+    pembukaEl.textContent = `Yang bertanda tangan di bawah ini, ${pengurusTeks} Perumahan Grand Kencana Purwosari, menerangkan bahwa warga kami dengan identitas berikut ini benar berdomisili di wilayah kami:`;
+  }
   document.getElementById('pvColRW').style.opacity = lvl === 'RT_ONLY' ? '0.25' : '1';
 }
 
@@ -3584,7 +3603,6 @@ async function openSuratPreviewModal(idTiket, stage = 'SEKRETARIS') {
   document.getElementById('spNik').value = d.nik || '';
   document.getElementById('spAlamat').value = d.alamat || '';
   document.getElementById('spKeperluan').value = d.keperluan || '';
-  document.getElementById('spWa').value = d.wa_pemohon || '';
   document.getElementById('spKetuaRT').value = d.nama_ketua_rt || '';
   document.getElementById('spLevel').value = d.level_approval || 'RT_DAN_RW';
 
@@ -3664,3 +3682,12 @@ async function submitApproveSurat(stage, decision) {
     loadDashboard();
   }
 }
+
+document.getElementById('tJenis')?.addEventListener('change', (e) => {
+  const isSurat = String(e.target.value || '').toUpperCase() === 'SURAT';
+  const wrap = document.getElementById('wrapSuratWargaFields');
+  if (wrap) wrap.classList.toggle('d-none', !isSurat);
+  if (isSurat && !document.getElementById('tNamaPemohon').value) {
+    document.getElementById('tNamaPemohon').value = SESSION.nama || '';
+  }
+});
