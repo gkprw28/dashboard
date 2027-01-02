@@ -1039,69 +1039,99 @@ function renderWargaDashboard() {
   const tglHariIni = new Date().getDate();
   const isPeriodeBerikutnyaTerbuka = tglHariIni >= 24;
 
-  setText('wHomeTotal', rp(info.totalAkumulasi));
-  setText('wHomeTagihanInfo', info.totalAkumulasi > 0
-    ? (isPeriodeBerikutnyaTerbuka ? 'Tagihan periode berikutnya sudah terbuka (mulai tgl 24)' : 'Segera lunasi sebelum jatuh tempo')
-    : 'Semua tagihan bulan ini lunas!');
-  setText('wKpiTotal', rp(info.totalAkumulasi));
-  setText('wKpiInfo', info.totalAkumulasi > 0
-    ? (isPeriodeBerikutnyaTerbuka ? 'Termasuk tagihan periode berikutnya (buka tgl 24)' : 'Segera lunasi sebelum jatuh tempo')
-    : 'Semua tagihan lunas!');
-  setText('wKpiIuran', rp(info.iuranTotal));
-  setText('wKpiIuranStatus', info.iuranTotal > 0 ? 'Belum Lunas' : 'Lunas');
-  setText('wKpiHipam', rp(info.hipamTotal));
-  setText('wKpiHipamStatus', info.hipamTotal > 0 ? 'Belum Lunas' : 'Lunas');
+  const hasPendingRT = (DASH.myTrx || []).some(t =>
+      String(t.Mode_Ref || '').toUpperCase() === 'IURAN_RT' &&
+      String(t.Status_Verif || '').toUpperCase() === 'PENDING'
+    );
+    const hasPendingHipam = (DASH.myTrx || []).some(t =>
+      String(t.Mode_Ref || '').toUpperCase() === 'HIPAM' &&
+      String(t.Status_Verif || '').toUpperCase() === 'PENDING'
+    );
+    const hasPendingAny = hasPendingRT || hasPendingHipam;
 
-  const kd = DASH.kelengkapanData;
-  const colCheck = document.getElementById('colHomeChecklist'), colTagihan = document.getElementById('colHomeTagihan');
-  if (kd && !kd.isComplete) {
-    colCheck?.classList.remove('hidden'); if (colTagihan) colTagihan.className = 'col-12 col-md-6';
-    setText('wCheckPct', `${kd.percent}%`); const bar = document.getElementById('wCheckBar'); if (bar) bar.style.width = `${kd.percent}%`;
-    setHtml('wCheckList', (kd.items || []).map(i => `<div class="check-item"><i class="bi ${i.done ? 'bi-check-circle-fill text-success' : 'bi-circle text-secondary'}"></i><span class="${i.done ? 'text-decoration-line-through text-muted' : 'fw-semibold'}">${i.label}</span></div>`).join(''));
-  } else {
-    colCheck?.classList.add('hidden'); if (colTagihan) colTagihan.className = 'col-12';
-  }
+    setText('wHomeTotal', rp(info.totalAkumulasi));
+    setText('wHomeTagihanInfo', info.totalAkumulasi > 0
+      ? (hasPendingAny
+        ? 'Pembayaran sedang menunggu verifikasi pengurus'
+        : (isPeriodeBerikutnyaTerbuka ? 'Tagihan periode berikutnya sudah terbuka (mulai tgl 24)' : 'Segera lunasi sebelum jatuh tempo'))
+      : 'Semua tagihan bulan ini lunas!');
 
-  const cashSaldo = DASH.posisiKas?.cash?.saldo || 0, tfSaldo = DASH.posisiKas?.transfer?.saldo || 0;
-  setText('wSaldoTotalRW', rp(DASH.totalSaldoRW !== undefined ? DASH.totalSaldoRW : (cashSaldo + tfSaldo)));
-  setText('wSaldoBreakdown', `Tunai: ${rp(cashSaldo)} • Bank: ${rp(tfSaldo)}`);
+    setText('wKpiTotal', rp(info.totalAkumulasi));
+    setText('wKpiInfo', info.totalAkumulasi > 0
+      ? (hasPendingAny
+        ? 'Pembayaran sedang menunggu verifikasi pengurus'
+        : (isPeriodeBerikutnyaTerbuka ? 'Termasuk tagihan periode berikutnya (buka tgl 24)' : 'Segera lunasi sebelum jatuh tempo'))
+      : 'Semua tagihan lunas!');
 
-  syncNominalWarga();
-  renderBannerPendingWarga();
-  renderKontakPenting();
-  renderInfoLingkunganDanProject();
-  ensureRiwayatFilters();
-  renderWTrxList();
-  renderWMeterList();
-  renderKalkulatorHipamWarga();
+    setText('wKpiIuran', rp(info.iuranTotal));
+    setText(
+      'wKpiIuranStatus',
+      info.iuranTotal > 0
+        ? (hasPendingRT ? 'Menunggu Verifikasi' : 'Belum Lunas')
+        : 'Lunas'
+    );
 
-  const tagihanCard = document.querySelector('#colHomeTagihan .kpi-card');
-  if (tagihanCard && info.totalAkumulasi > 0 && tglHariIni > 15 && !isPeriodeBerikutnyaTerbuka) {
-    tagihanCard.classList.remove('kpi-grad-teal'); tagihanCard.classList.add('kpi-grad-amber');
-    setText('wHomeTagihanInfo', 'Melewati jatuh tempo tgl 15 — mohon segera dilunasi');
-  }
-  const addDot = (page, show) => {
-    const btn = document.querySelector(`.hero-nav-btn[data-page="${page}"]`); if (!btn) return;
-    let dot = btn.querySelector('.nav-dot-notif');
-    if (show && !dot) {
-      dot = document.createElement('span'); dot.className = 'nav-dot-notif position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-light rounded-circle';
-      dot.style.marginTop = '8px'; dot.style.marginRight = '8px'; btn.style.position = 'relative'; btn.appendChild(dot);
-    } else if (!show && dot) dot.remove();
-  };
-  addDot('bayar', Number(info.totalAkumulasi || 0) > 0);
-  addDot('profil', kd && !kd.isComplete);
+    setText('wKpiHipam', rp(info.hipamTotal));
+    setText(
+      'wKpiHipamStatus',
+      info.hipamTotal > 0
+        ? (hasPendingHipam ? 'Menunggu Verifikasi' : 'Belum Lunas')
+        : 'Lunas'
+    );
 
-  const tkt = DASH?.myTiket || [];
-  setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => {
-    const st = String(k.Status || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
-    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(!isClosed && (st === 'BARU' || st === 'PENDING_SEKRETARIS')) ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
-  }).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+    const kd = DASH.kelengkapanData;
+    const colCheck = document.getElementById('colHomeChecklist'), colTagihan = document.getElementById('colHomeTagihan');
+    if (kd && !kd.isComplete) {
+      colCheck?.classList.remove('hidden'); if (colTagihan) colTagihan.className = 'col-12 col-md-6';
+      setText('wCheckPct', `${kd.percent}%`); const bar = document.getElementById('wCheckBar'); if (bar) bar.style.width = `${kd.percent}%`;
+      setHtml('wCheckList', (kd.items || []).map(i => `<div class="check-item"><i class="bi ${i.done ? 'bi-check-circle-fill text-success' : 'bi-circle text-secondary'}"></i><span class="${i.done ? 'text-decoration-line-through text-muted' : 'fw-semibold'}">${i.label}</span></div>`).join(''));
+    } else {
+      colCheck?.classList.add('hidden'); if (colTagihan) colTagihan.className = 'col-12';
+    }
 
-  const upd = DASH?.myUpdateData || [];
-  setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => {
-    const st = String(u.Status || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
-    return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(u.Tanggal)} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(!isClosed && st === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
-  }).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
+    const cashSaldo = DASH.posisiKas?.cash?.saldo || 0, tfSaldo = DASH.posisiKas?.transfer?.saldo || 0;
+    setText('wSaldoTotalRW', rp(DASH.totalSaldoRW !== undefined ? DASH.totalSaldoRW : (cashSaldo + tfSaldo)));
+    setText('wSaldoBreakdown', `Tunai: ${rp(cashSaldo)} • Bank: ${rp(tfSaldo)}`);
+
+    syncNominalWarga();
+    renderBannerPendingWarga();
+    renderKontakPenting();
+    renderInfoLingkunganDanProject();
+    ensureRiwayatFilters();
+    renderWTrxList();
+    renderWMeterList();
+    renderKalkulatorHipamWarga();
+
+    const tagihanCard = document.querySelector('#colHomeTagihan .kpi-card');
+    if (tagihanCard && info.totalAkumulasi > 0 && tglHariIni > 15 && !isPeriodeBerikutnyaTerbuka && !hasPendingAny) {
+      tagihanCard.classList.remove('kpi-grad-teal'); tagihanCard.classList.add('kpi-grad-amber');
+      setText('wHomeTagihanInfo', 'Melewati jatuh tempo tgl 15 — mohon segera dilunasi');
+    }
+    const addDot = (page, show) => {
+      const btn = document.querySelector(`.hero-nav-btn[data-page="${page}"]`); if (!btn) return;
+      let dot = btn.querySelector('.nav-dot-notif');
+      if (show && !dot) {
+        dot = document.createElement('span'); dot.className = 'nav-dot-notif position-absolute top-0 end-0 translate-middle p-1 bg-danger border border-light rounded-circle';
+        dot.style.marginTop = '8px'; dot.style.marginRight = '8px'; btn.style.position = 'relative'; btn.appendChild(dot);
+      } else if (!show && dot) dot.remove();
+    };
+    addDot('bayar', Number(info.totalAkumulasi || 0) > 0);
+    addDot('profil', kd && !kd.isComplete);
+
+    const tkt = DASH?.myTiket || [];
+    setHtml('listWTiket', tkt.length ? tkt.slice().reverse().map(k => {
+      const st = String(k.Status || '').toUpperCase(), jn = String(k.Jenis || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
+      const dlBtn = (jn === 'SURAT' && st === 'SELESAI' && k.Link_PDF_Surat)
+        ? `<a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-success rounded-pill"><i class="bi bi-download me-1"></i>Download</a>`
+        : '';
+      return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${dlBtn}${(!isClosed && (st === 'BARU' || st === 'PENDING_SEKRETARIS')) ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${k.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
+    }).join('') : '<div class="text-muted small">Belum ada pengajuan.</div>');
+
+    const upd = DASH?.myUpdateData || [];
+    setHtml('listWUpdateData', upd.length ? upd.slice().reverse().map(u => {
+      const st = String(u.Status || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
+      return `<div class="list-item-card d-flex justify-content-between align-items-center flex-wrap gap-2"><div><div class="fw-bold">${u.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(u.Tanggal)} • ${u.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 align-items-center flex-wrap"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span><button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${u.ID_Tiket}', false)"><i class="bi bi-eye me-1"></i>Preview</button>${(!isClosed && st === 'PENDING_SEKRETARIS') ? `<button class="btn btn-sm btn-outline-danger rounded-pill" onclick="cancelTiket('${u.ID_Tiket}')">Batalkan</button>` : ''}</div></div>`;
+    }).join('') : '<div class="text-muted small">Belum ada riwayat perubahan data.</div>');
 }
 
 function toggleJenisSurat() { showEl('wrapJenisSurat', document.getElementById('tJenis')?.value === 'SURAT'); }
@@ -1439,13 +1469,39 @@ function renderAdminTiket() {
     const jn = String(k.Jenis || '').toUpperCase();
     return (f === 'ALL' || String(k.Status || '').toUpperCase() === f) && (jF === 'ALL' || jn === jF || (jF === 'LAPOR_TAMU' && jn === 'TAMU')) && (!q || String(k.ID_Rumah || '').toLowerCase().includes(q) || String(k.Judul_Keperluan || '').toLowerCase().includes(q) || String(k.ID_Tiket || '').toLowerCase().includes(q));
   }).slice().reverse();
+
+  const roleUpper = String(SESSION.role || '').toUpperCase();
+  const divUpper = String(SESSION.divisi || '').toUpperCase();
+  const isSuper = roleUpper === 'SUPERADMIN';
+  const isSekretaris = divUpper === 'SEKRETARIS';
+  const isKetuaRT = roleUpper.startsWith('ADMIN_RT');
+  const isRW = roleUpper === 'RW' || roleUpper === 'ADMIN_RW';
+
   setHtml('listATiket', list.length ? list.map(k => {
-    const st = String(k.Status || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
+    const st = String(k.Status || '').toUpperCase(), jn = String(k.Jenis || '').toUpperCase(), isClosed = isFinalClosedStatus(st);
     let actionBtns = `<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="openPreviewTiket('${k.ID_Tiket}', true)"><i class="bi bi-eye me-1"></i>Preview</button>`;
-    if (!isClosed) {
-      if (k.Jenis === 'UPDATE_DATA' && st === 'PENDING_SEKRETARIS') actionBtns += `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>`;
-      else if (st !== 'APPROVED' && st !== 'SELESAI') actionBtns += `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`;
+
+    if (jn === 'SURAT') {
+      if ((st === 'BARU' || st === 'PROSES_SEKRETARIS') && (isSekretaris || isRW || isSuper)) {
+        actionBtns += `<button class="btn btn-sm btn-primary rounded-pill" onclick="openSuratPreviewModal('${k.ID_Tiket}', 'SEKRETARIS')"><i class="bi bi-pencil-square me-1"></i>Proses Surat</button>`;
+      }
+      if (st === 'PENDING_RT' && (isKetuaRT || isSuper)) {
+        actionBtns += `<button class="btn btn-sm btn-warning rounded-pill" onclick="openSuratPreviewModal('${k.ID_Tiket}', 'RT')"><i class="bi bi-check2-circle me-1"></i>Approve RT</button>`;
+      }
+      if (st === 'PENDING_RW' && (isRW || isSuper)) {
+        actionBtns += `<button class="btn btn-sm btn-info rounded-pill" onclick="openSuratPreviewModal('${k.ID_Tiket}', 'RW')"><i class="bi bi-check2-all me-1"></i>Approve RW</button>`;
+      }
+      if (st === 'SELESAI' && k.Link_PDF_Surat) {
+        actionBtns += `<a href="${k.Link_PDF_Surat}" target="_blank" class="btn btn-sm btn-success rounded-pill"><i class="bi bi-download me-1"></i>Download</a>`;
+      }
+    } else if (!isClosed) {
+      if (k.Jenis === 'UPDATE_DATA' && st === 'PENDING_SEKRETARIS') {
+        actionBtns += `<button class="btn btn-sm btn-success rounded-pill" onclick="approveWarga('${k.ID_Tiket}','APPROVED')">Setujui</button><button class="btn btn-sm btn-outline-danger rounded-pill" onclick="approveWarga('${k.ID_Tiket}','REJECTED')">Tolak</button>`;
+      } else if (st !== 'APPROVED' && st !== 'SELESAI') {
+        actionBtns += `<button class="btn btn-sm btn-outline-dark rounded-pill" onclick="promptUpdateTiket('${k.ID_Tiket}')">Update</button>`;
+      }
     }
+
     return `<div class="list-item-card"><div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2"><div><div class="fw-bold">${k.ID_Rumah} (${k.RT}) • ${k.Judul_Keperluan}</div><div class="small text-muted">${fmtTgl(k.Tanggal)} • ${k.Jenis} • ${k.Catatan_Pengurus || '-'}</div></div><div class="d-flex gap-2 flex-wrap align-items-center"><span class="badge ${getStatusBadgeClass(st)} rounded-pill">${st}</span>${actionBtns}</div></div></div>`;
   }).join('') : '<div class="text-muted small">Tidak ada data tiket yang cocok.</div>');
 }
@@ -3474,6 +3530,137 @@ async function handleSubmitPengumuman(e) {
       syncOptimisticUI(false);
     }
     e.target.reset();
+    loadDashboard();
+  }
+}
+
+let _spMeta = { rt: 'RT 20', nama_rw: '-', nomor_surat_preview: '' };
+
+function bindSuratLivePreview() {
+  document.querySelectorAll('.sp-live').forEach(el => {
+    el.oninput = renderSuratLivePreview;
+    el.onchange = renderSuratLivePreview;
+  });
+}
+
+function renderSuratLivePreview() {
+  const g = (id) => document.getElementById(id)?.value || '-';
+  document.getElementById('pvJenis').textContent = g('spJenis').toUpperCase();
+  document.getElementById('pvJenis2').textContent = g('spJenis');
+  document.getElementById('pvPerihal').textContent = g('spJenis');
+  document.getElementById('pvTujuan').textContent = g('spTujuan');
+  document.getElementById('pvAlamatTujuan').textContent = g('spAlamatTujuan');
+  document.getElementById('pvLampiran').textContent = g('spLampiran');
+  document.getElementById('pvNama').textContent = g('spNamaWarga');
+  document.getElementById('pvNamaTtd').textContent = g('spNamaWarga');
+  document.getElementById('pvNik').textContent = g('spNik');
+  document.getElementById('pvAlamat').textContent = g('spAlamat');
+  document.getElementById('pvKeperluan').textContent = g('spKeperluan');
+  document.getElementById('pvWa').textContent = g('spWa');
+  document.getElementById('pvKetuaRT').textContent = g('spKetuaRT');
+  document.getElementById('pvNomor').textContent = _spMeta.nomor_surat_preview || '(Otomatis saat Approve)';
+  document.getElementById('pvRtScope').textContent = `Ketua ${_spMeta.rt}`;
+  document.getElementById('pvNamaRW').textContent = _spMeta.nama_rw || '-';
+  document.getElementById('pvTgl').textContent = `Purwosari, ${new Date().toLocaleDateString('id-ID')}`;
+
+  const lvl = document.getElementById('spLevel')?.value || 'RT_DAN_RW';
+  document.getElementById('pvColRW').style.opacity = lvl === 'RT_ONLY' ? '0.25' : '1';
+}
+
+async function openSuratPreviewModal(idTiket, stage = 'SEKRETARIS') {
+  const res = await api({ action: 'getSuratPreviewData', id_admin: SESSION.id_admin, id_tiket: idTiket }, 'Memuat Preview Surat...', 'Mengambil data tiket & template.');
+  if (!res.ok) return Swal.fire('Gagal', res.msg, 'error');
+
+  const d = res.data;
+  _spMeta = { rt: d.rt, nama_rw: d.nama_rw, nomor_surat_preview: d.nomor_surat_preview };
+
+  document.getElementById('spIdTiket').value = idTiket;
+  document.getElementById('spStage').value = stage;
+  document.getElementById('spJenis').value = d.jenis_surat || '';
+  document.getElementById('spTujuan').value = d.tujuan_surat || '';
+  document.getElementById('spAlamatTujuan').value = d.alamat_tujuan || '';
+  document.getElementById('spLampiran').value = d.lampiran || '';
+  document.getElementById('spNamaWarga').value = d.nama_warga || '';
+  document.getElementById('spNik').value = d.nik || '';
+  document.getElementById('spAlamat').value = d.alamat || '';
+  document.getElementById('spKeperluan').value = d.keperluan || '';
+  document.getElementById('spWa').value = d.wa_pemohon || '';
+  document.getElementById('spKetuaRT').value = d.nama_ketua_rt || '';
+  document.getElementById('spLevel').value = d.level_approval || 'RT_DAN_RW';
+
+  const isApproveStage = (stage === 'RT' || stage === 'RW');
+  document.getElementById('spWrapLevel').classList.toggle('d-none', isApproveStage);
+  document.getElementById('spWrapCatatan').classList.toggle('d-none', !isApproveStage);
+
+  const dlWrap = document.getElementById('spDownloadWrap');
+  dlWrap.innerHTML = res.link_pdf
+    ? `<a href="${res.link_pdf}" target="_blank" class="btn btn-outline-success btn-sm"><i class="bi bi-download me-1"></i>Download Surat (PDF/Doc)</a>`
+    : `<span class="badge bg-secondary">${res.status}</span>`;
+
+  const actWrap = document.getElementById('spActionButtons');
+  if (stage === 'SEKRETARIS') {
+    actWrap.innerHTML = `
+      <button type="button" class="btn btn-outline-primary btn-sm" onclick="submitDraftSurat(false)">Simpan Draft</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="submitDraftSurat(true)">Simpan & Ajukan Approval</button>`;
+  } else if (stage === 'RT' || stage === 'RW') {
+    actWrap.innerHTML = `
+      <button type="button" class="btn btn-danger btn-sm" onclick="submitApproveSurat('${stage}', 'REJECTED')">Tolak</button>
+      <button type="button" class="btn btn-success btn-sm" onclick="submitApproveSurat('${stage}', 'APPROVED')">Setujui (${stage})</button>`;
+  } else {
+    actWrap.innerHTML = '';
+  }
+
+  bindSuratLivePreview();
+  renderSuratLivePreview();
+  new bootstrap.Modal(document.getElementById('modalSuratPreview')).show();
+}
+
+function collectSuratDraftPayload() {
+  return {
+    id_tiket: document.getElementById('spIdTiket').value,
+    jenis_surat: document.getElementById('spJenis').value,
+    tujuan_surat: document.getElementById('spTujuan').value,
+    alamat_tujuan: document.getElementById('spAlamatTujuan').value,
+    lampiran: document.getElementById('spLampiran').value,
+    nama_warga: document.getElementById('spNamaWarga').value,
+    nik: document.getElementById('spNik').value,
+    alamat: document.getElementById('spAlamat').value,
+    keperluan: document.getElementById('spKeperluan').value,
+    wa_pemohon: document.getElementById('spWa').value,
+    nama_ketua_rt: document.getElementById('spKetuaRT').value,
+    level_approval: document.getElementById('spLevel').value
+  };
+}
+
+async function submitDraftSurat(ajukanApproval) {
+  const payload = {
+    action: 'simpanDraftSuratSekretaris',
+    id_admin: SESSION.id_admin,
+    ajukan_approval: ajukanApproval,
+    ...collectSuratDraftPayload()
+  };
+  const res = await api(payload, ajukanApproval ? 'Mengajukan Approval...' : 'Menyimpan Draft...', 'Menyimpan perubahan ke server.');
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    bootstrap.Modal.getInstance(document.getElementById('modalSuratPreview'))?.hide();
+    loadDashboard();
+  }
+}
+
+async function submitApproveSurat(stage, decision) {
+  const payload = {
+    action: 'approveSuratTiket',
+    id_admin: SESSION.id_admin,
+    id_tiket: document.getElementById('spIdTiket').value,
+    stage,
+    decision,
+    catatan: document.getElementById('spCatatan').value,
+    edited_draft: collectSuratDraftPayload()
+  };
+  const res = await api(payload, decision === 'APPROVED' ? 'Memproses Approval & Generate Surat...' : 'Menolak Tiket...', 'Mohon tunggu sebentar.');
+  Swal.fire(res.ok ? 'Berhasil' : 'Gagal', res.msg, res.ok ? 'success' : 'error');
+  if (res.ok) {
+    bootstrap.Modal.getInstance(document.getElementById('modalSuratPreview'))?.hide();
     loadDashboard();
   }
 }

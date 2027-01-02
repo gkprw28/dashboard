@@ -664,6 +664,143 @@
   <div class="modal fade" id="modalPreview" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content rounded-4 border-0"><div class="modal-header bg-dark text-white"><h6 class="modal-title fw-bold" id="modalPreviewTitle">Preview Detail</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body" id="modalPreviewBody"></div><div class="modal-footer bg-light" id="modalPreviewFooter"><button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button></div></div></div></div>
 
   <div id="globalLoader" class="hidden"><div class="loader-box"><div class="spinner-border text-primary mb-2" style="width: 3rem; height: 3rem;"></div><h6 class="fw-bold mb-1" id="loaderTitle">Memproses...</h6><div class="small text-muted" id="loaderSub">Mohon tunggu.</div><div class="loader-progress-wrap"><div class="loader-progress-bar" id="loaderBar"></div></div><div class="small fw-semibold text-primary mt-2" id="loaderPercent">0%</div></div></div>
+  
+  <!-- Modal Preview & Approval Surat Warga -->
+  <div class="modal fade" id="modalSuratPreview" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2"></i>Review & Preview Surat Warga</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="spIdTiket">
+          <input type="hidden" id="spStage">
+          <div class="row g-3">
+            <!-- Kiri: Form Edit Realtime -->
+            <div class="col-lg-5">
+              <div class="p-3 bg-light rounded border">
+                <h6 class="fw-bold mb-3">Form Data Surat (Live Edit)</h6>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Jenis Surat</label>
+                  <input type="text" id="spJenis" class="form-control form-control-sm sp-live">
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">Tujuan Surat</label>
+                    <input type="text" id="spTujuan" class="form-control form-control-sm sp-live">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">Alamat Tujuan</label>
+                    <input type="text" id="spAlamatTujuan" class="form-control form-control-sm sp-live">
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Lampiran</label>
+                  <input type="text" id="spLampiran" class="form-control form-control-sm sp-live">
+                </div>
+                <hr class="my-2">
+                <div class="row g-2 mb-2">
+                  <div class="col-7">
+                    <label class="form-label small fw-bold">Nama Lengkap Warga</label>
+                    <input type="text" id="spNamaWarga" class="form-control form-control-sm sp-live">
+                  </div>
+                  <div class="col-5">
+                    <label class="form-label small fw-bold">NIK</label>
+                    <input type="text" id="spNik" class="form-control form-control-sm sp-live">
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Alamat / Blok</label>
+                  <input type="text" id="spAlamat" class="form-control form-control-sm sp-live">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold">Keperluan</label>
+                  <textarea id="spKeperluan" rows="2" class="form-control form-control-sm sp-live"></textarea>
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">No. WA Pemohon</label>
+                    <input type="text" id="spWa" class="form-control form-control-sm sp-live">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-bold">Nama Ketua RT</label>
+                    <input type="text" id="spKetuaRT" class="form-control form-control-sm sp-live">
+                  </div>
+                </div>
+                <div class="mb-2" id="spWrapLevel">
+                  <label class="form-label small fw-bold">Level Approval</label>
+                  <select id="spLevel" class="form-select form-select-sm sp-live">
+                    <option value="RT_ONLY">Cukup sampai Ketua RT</option>
+                    <option value="RT_DAN_RW">Sampai Ketua RT & Ketua RW</option>
+                  </select>
+                </div>
+                <div class="mb-2 d-none" id="spWrapCatatan">
+                  <label class="form-label small fw-bold">Catatan / Alasan (Jika Tolak)</label>
+                  <input type="text" id="spCatatan" class="form-control form-control-sm" placeholder="Opsional jika approve">
+                </div>
+              </div>
+            </div>
+
+            <!-- Kanan: Live Preview Dokumen (Mirip Template_B) -->
+            <div class="col-lg-7">
+              <div class="border rounded p-4 bg-white shadow-sm" style="font-family: 'Times New Roman', serif; min-height: 520px; font-size: 13px; line-height: 1.5;">
+                <div class="text-center border-bottom pb-2 mb-3">
+                  <div class="fw-bold text-uppercase" style="font-size: 15px;" id="pvJenis">SURAT PENGANTAR</div>
+                  <div class="small text-muted" id="pvKonteks">Pengajuan Warga</div>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                  <div>
+                    <div>Nomor : <span id="pvNomor" class="fw-bold">-</span></div>
+                    <div>Lampiran : <span id="pvLampiran">-</span></div>
+                    <div>Perihal : <span id="pvPerihal">-</span></div>
+                  </div>
+                  <div class="text-end" id="pvTgl">Purwosari, -</div>
+                </div>
+                <div class="mb-3">
+                  Kepada Yth.<br>
+                  <strong id="pvTujuan">-</strong><br>
+                  di <span id="pvAlamatTujuan">Tempat</span>
+                </div>
+                <p class="mb-2">Dengan hormat,</p>
+                <p class="mb-2" id="pvPembuka">Yang bertanda tangan di bawah ini, Pengurus RT dan RW 28 Perumahan Grand Kencana Purwosari, menerangkan bahwa warga kami dengan identitas berikut ini benar berdomisili di wilayah kami:</p>
+                <table class="table table-sm table-borderless mb-2" style="width: 100%; font-size: 13px;">
+                  <tr><td style="width:35%">Nama Lengkap</td><td>: <span id="pvNama">-</span></td></tr>
+                  <tr><td>NIK</td><td>: <span id="pvNik">-</span></td></tr>
+                  <tr><td>Alamat / Blok</td><td>: <span id="pvAlamat">-</span></td></tr>
+                  <tr><td>Jenis Surat</td><td>: <span id="pvJenis2">-</span></td></tr>
+                  <tr><td>Keperluan</td><td>: <span id="pvKeperluan">-</span></td></tr>
+                  <tr><td>No. WA Pemohon</td><td>: <span id="pvWa">-</span></td></tr>
+                </table>
+                <p class="mb-4">Demikian surat pengantar / keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya kami ucapkan terima kasih.</p>
+                <div class="row text-center mt-4">
+                  <div class="col-4">
+                    Yang Mengajukan,<br><small>Pemohon / Warga</small>
+                    <div style="height:50px;"></div>
+                    ( <span id="pvNamaTtd">-</span> )
+                  </div>
+                  <div class="col-4">
+                    Mengetahui,<br><small id="pvRtScope">Ketua RT</small>
+                    <div style="height:50px;" class="d-flex align-items-center justify-content-center text-muted small">[TTD & Stempel RT]</div>
+                    ( <span id="pvKetuaRT">-</span> )
+                  </div>
+                  <div class="col-4" id="pvColRW">
+                    Menyetujui,<br><small>Ketua RW 28</small>
+                    <div style="height:50px;" class="d-flex align-items-center justify-content-center text-muted small">[TTD & Stempel RW]</div>
+                    ( <span id="pvNamaRW">-</span> )
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <div id="spDownloadWrap"></div>
+          <div class="d-flex gap-2" id="spActionButtons"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
   <script src="app.js"></script>
